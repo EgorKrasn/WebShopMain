@@ -1,6 +1,7 @@
 <script setup>
 import { ref, reactive, computed, watch } from 'vue'
-import { Copy, ClipboardPaste, Upload, Layers, EyeOff } from 'lucide-vue-next'
+import { Copy, ClipboardPaste, Upload, Layers, EyeOff, GripVertical } from 'lucide-vue-next'
+
 
 import { api, resolveImageUrl } from '../../services/api.js'
 import { useBackdropClose } from '../../composables/useBackdropClose.js'
@@ -183,6 +184,40 @@ const siblingGroupProducts = computed(() => {
 const addAttributeRow = () => {
   productForm.attributes.push({ label: '', value: '' })
 }
+
+const draggedAttrIndex = ref(null)
+const dragOverAttrIndex = ref(null)
+
+const onAttrDragStart = (index, event) => {
+  draggedAttrIndex.value = index
+  if (event.dataTransfer) {
+    event.dataTransfer.effectAllowed = 'move'
+    event.dataTransfer.setData('text/plain', String(index))
+  }
+}
+
+const onAttrDragOver = (index, event) => {
+  event.preventDefault()
+  if (draggedAttrIndex.value === null || draggedAttrIndex.value === index) return
+  dragOverAttrIndex.value = index
+}
+
+const onAttrDrop = (targetIndex, event) => {
+  event.preventDefault()
+  const fromIndex = draggedAttrIndex.value
+  if (fromIndex !== null && fromIndex !== targetIndex) {
+    const movedItem = productForm.attributes.splice(fromIndex, 1)[0]
+    productForm.attributes.splice(targetIndex, 0, movedItem)
+  }
+  draggedAttrIndex.value = null
+  dragOverAttrIndex.value = null
+}
+
+const onAttrDragEnd = () => {
+  draggedAttrIndex.value = null
+  dragOverAttrIndex.value = null
+}
+
 
 const removeAttributeRow = (index) => {
   productForm.attributes.splice(index, 1)
@@ -626,11 +661,28 @@ const submitProductForm = async () => {
               </button>
             </div>
           </div>
-          <div v-for="(attr, idx) in productForm.attributes" :key="idx" class="attr-row">
+          <div
+            v-for="(attr, idx) in productForm.attributes"
+            :key="idx"
+            class="attr-row attr-row-draggable"
+            :class="{
+              'is-dragging': draggedAttrIndex === idx,
+              'is-drag-over': dragOverAttrIndex === idx
+            }"
+            draggable="true"
+            @dragstart="onAttrDragStart(idx, $event)"
+            @dragover="onAttrDragOver(idx, $event)"
+            @drop="onAttrDrop(idx, $event)"
+            @dragend="onAttrDragEnd"
+          >
+            <span class="attr-drag-handle" title="Потяните, чтобы изменить порядок">
+              <GripVertical :size="15" />
+            </span>
             <input v-model="attr.label" type="text" placeholder="Название поля (напр. Водозащита)" />
             <input v-model="attr.value" type="text" placeholder="Значение (напр. 5 ATM)" />
             <button type="button" class="btn-del-attr" @click="removeAttributeRow(idx)">✕</button>
           </div>
+
         </div>
       </div>
 
@@ -837,5 +889,40 @@ const submitProductForm = async () => {
   margin-top: 2px;
   line-height: 1.4;
 }
+
+.attr-row-draggable {
+  grid-template-columns: 24px 1fr 1fr 32px !important;
+  align-items: center;
+  border-radius: 8px;
+  padding: 2px;
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.attr-row-draggable.is-dragging {
+  opacity: 0.45;
+}
+
+.attr-row-draggable.is-drag-over {
+  background-color: #e0f2fe;
+  outline: 1.5px dashed #0284c7;
+}
+
+.attr-drag-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #94a3b8;
+  cursor: grab;
+  user-select: none;
+}
+
+.attr-drag-handle:hover {
+  color: #0f172a;
+}
+
+.attr-drag-handle:active {
+  cursor: grabbing;
+}
+
 
 </style>
