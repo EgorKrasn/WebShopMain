@@ -41,6 +41,16 @@ const router = createRouter({
 			name: 'product',
 			component: EmptyRouteView,
 		},
+		{
+			path: '/admin/:section?',
+			name: 'admin',
+			component: EmptyRouteView,
+			meta: { requiresAuth: true },
+		},
+		{
+			path: '/:pathMatch(.*)*',
+			redirect: '/',
+		},
 	],
 })
 
