@@ -92,6 +92,10 @@ export const api = {
 			body: JSON.stringify(payload),
 		})
 	},
+	getMe() {
+		return request('/auth/me')
+	},
+
 	getOrders() {
 		return request('/orders')
 	},
@@ -138,6 +142,34 @@ export const api = {
 			body: JSON.stringify({ decision }),
 		})
 	},
+	async adminSendWholesaleNewsletter({
+		subject,
+		message,
+		userIds = [],
+		priceBlob = null,
+		priceFilename = '',
+	}) {
+		const formData = new FormData()
+		formData.append('subject', subject)
+		formData.append('message', message)
+		formData.append('user_ids_json', JSON.stringify(userIds))
+		if (priceBlob && priceFilename) {
+			formData.append('file', priceBlob, priceFilename)
+		}
+
+		const token = localStorage.getItem('sandrintime_token')
+		const response = await fetch(`${API_URL}/admin/wholesale/newsletter`, {
+			method: 'POST',
+			headers: token ? { Authorization: `Bearer ${token}` } : {},
+			body: formData,
+		})
+		const data = await response.json().catch(() => ({}))
+		if (!response.ok) {
+			throw new Error(data.detail || 'Не удалось запустить Email-рассылку')
+		}
+		return data
+	},
+
 	adminGetOrders(statusFilter = 'active', limit = 20, offset = 0) {
 		const params = new URLSearchParams({
 			status_filter: statusFilter,
@@ -161,12 +193,6 @@ export const api = {
 	adminCreateProduct(payload) {
 		return request('/admin/products', {
 			method: 'POST',
-			body: JSON.stringify(payload),
-		})
-	},
-	adminUpdateProduct(productId, payload) {
-		return request(`/admin/products/${productId}`, {
-			method: 'PUT',
 			body: JSON.stringify(payload),
 		})
 	},

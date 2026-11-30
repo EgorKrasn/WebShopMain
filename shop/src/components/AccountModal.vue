@@ -16,8 +16,11 @@ import {
   CheckCircle2,
   Handshake,
   FileSpreadsheet,
-  RotateCw
+  RotateCw,
+  Copy,
+  Check
 } from 'lucide-vue-next'
+
 import { useBackdropClose } from '../composables/useBackdropClose.js'
 
 
@@ -47,6 +50,44 @@ watch(
     localUser.value = newVal ? { ...newVal } : null
   },
   { deep: true, immediate: true }
+)
+
+const copiedTrackId = ref(null)
+
+const copyTrackCode = async (orderId, code) => {
+  if (!code) return
+  try {
+    await navigator.clipboard.writeText(code)
+    copiedTrackId.value = orderId
+    setTimeout(() => {
+      if (copiedTrackId.value === orderId) copiedTrackId.value = null
+    }, 2000)
+  } catch {
+    // Fallback для старых браузеров
+  }
+}
+
+watch(
+  () => props.isOpen,
+  async (opened) => {
+    if (!opened || !localUser.value) return
+    try {
+      const freshData = await api.getMe()
+      if (freshData?.user) {
+        const prevRole = localUser.value.role
+        const prevStatus = localUser.value.wholesaleStatus
+        localUser.value = { ...freshData.user }
+        if (
+          prevRole !== freshData.user.role ||
+          prevStatus !== freshData.user.wholesaleStatus
+        ) {
+          emit('user-updated', freshData)
+        }
+      }
+    } catch {
+      // Игнорируем сетевые ошибки при фоновой проверке
+    }
+  }
 )
 
 const isUpgradeFormOpen = ref(false)
@@ -367,15 +408,23 @@ const exportOrderToExcel = (order) => {
 
 
                 <template v-else-if="order.delivery.method === 'europost'">
-                  <div class="delivery-line">
-                    <strong><Package :size="14" /> Европочта:</strong> г. {{ order.delivery.city }}, {{ order.delivery.office }}
+                  <div v-if="order.trackCode || order.delivery?.track_code" class="delivery-line track-box">
+                    <span>
+                      <strong>Трек-номер Европочты:</strong>
+                      <code class="track-code-val">{{ order.trackCode || order.delivery.track_code }}</code>
+                    </span>
+                    <button
+                      type="button"
+                      class="btn-copy-track"
+                      @click="copyTrackCode(order.id, order.trackCode || order.delivery.track_code)"
+                      title="Скопировать трек-номер"
+                    >
+                      <Check v-if="copiedTrackId === order.id" :size="13" />
+                      <Copy v-else :size="13" />
+                      <span>{{ copiedTrackId === order.id ? 'Скопировано' : 'Копировать' }}</span>
+                    </button>
                   </div>
-                  <div class="delivery-line">
-                    <strong>Получатель:</strong> {{ order.recipient.full_name }} ({{ order.recipient.phone }})
-                  </div>
-                  <div v-if="order.delivery.track_code" class="delivery-line track-box">
-                    <strong>Трек-номер для отслеживания:</strong> {{ order.delivery.track_code }}
-                  </div>
+
                 </template>
 
                 <template v-else>
@@ -734,11 +783,52 @@ font-size: 13px;
 color: #334155;
 }
 .track-box {
-margin-top: 4px;
-padding-top: 4px;
-border-top: 1px dashed #cbd5e1;
-color: #0284c7;
+  margin-top: 4px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background-color: #f0f9ff;
+  border: 1px dashed #7dd3fc;
+  color: #0369a1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
 }
+
+.track-code-val {
+  font-family: monospace;
+  font-size: 13px;
+  font-weight: 800;
+  background-color: #ffffff;
+  padding: 2px 6px;
+  border-radius: 5px;
+  border: 1px solid #bae6fd;
+  margin-left: 4px;
+  color: #0f172a;
+}
+
+.btn-copy-track {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid #7dd3fc;
+  background-color: #ffffff;
+  color: #0284c7;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-copy-track:hover {
+  background-color: #0284c7;
+  color: #ffffff;
+}
+
 /* Товары в заявке */
 .order-products {
 list-style: none;

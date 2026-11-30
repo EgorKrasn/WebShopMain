@@ -10,7 +10,7 @@ from datetime import datetime
 from dotenv import load_dotenv
 import secrets
 from datetime import datetime, timedelta
-from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, Request, BackgroundTasks
+from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, Form, Request, BackgroundTasks
 import email_service
 import telegram_service
 
@@ -455,6 +455,13 @@ def switch_user_role(
     return build_auth_response(current_user)
 
 
+@app.get("/api/auth/me")
+def get_current_user_profile(
+    current_user: models.User = Depends(security.get_current_user_required)
+):
+    return build_auth_response(current_user)
+
+
 
 #4. Создание новой заявки (защита от подмены цен и спама заказами)
 
@@ -874,6 +881,133 @@ def adjust_order_stock(db: Session, order: models.Order, restore: bool):
                     detail=f"Недостаточно товара «{product.name}» на складе для возобновления заказа (доступно: {product.stock} шт.)"
                 )
             product.stock -= item.quantity
+
+
+def _send_bulk_wholesale_emails(
+    recipients: list[dict],
+    subject: str,
+    message_text: str,
+    attachment_bytes: bytes | None = None,
+    attachment_filename: str | None = None,
+):
+    safe_paragraphs = "".join(
+        f"<p style='margin: 0 0 12px;'>{line.strip()}</p>"
+        for line in message_text.splitlines()
+        if line.strip()
+    )
+
+    for rec in recipients:
+        to_email = rec.get("email")
+        if not to_email:
+            continue
+        greeting_name = rec.get("companyName") or rec.get("fullName") or "Уважаемый партнёр"
+
+        html_body = f"""
+        <div style="font-family: Arial, sans-serif; color: #0f172a; line-height: 1.55; max-width: 640px;">
+          <div style="background-color: #0f172a; color: #ffffff; padding: 16px 20px; border-radius: 10px 10px 0 0;">
+            <strong style="font-size: 16px; color: #A3D2F9;">ООО «Сандринтайм»</strong>
+            <div style="font-size: 12px; color: #94a3b8; margin-top: 2px;">Оптовый отдел часов и интерьерной электроники</div>
+          </div>
+          <div style="border: 1px solid #e2e8f0; border-top: none; padding: 20px; border-radius: 0 0 10px 10px;">
+            <p style="margin: 0 0 14px;">Здравствуйте, <strong>{greeting_name}</strong>!</p>
+            {safe_paragraphs}
+            <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 18px 0;" />
+            <p style="color: #475569; font-size: 13px; margin: 0;">
+              С уважением, отдел оптовых продаж <strong>ООО «Сандринтайм»</strong><br>
+              Тел.: +375 (29) 651-19-83 • Минский р-н, ТРЦ «Экспобел», пав. 218/219
+            </p>
+          </div>
+        </div>
+        """
+
+        text_body = (
+            f"Здравствуйте, {greeting_name}!\n\n"
+            f"{message_text}\n\n"
+            f"---\n"
+            f"С уважением, ООО «Сандринтайм» (+375 29 651-19-83)"
+        )
+
+        email_service.send_email(
+            to_email=to_email,
+            subject=subject,
+            html_body=html_body,
+            text_body=text_body,
+            attachment_bytes=attachment_bytes,
+            attachment_filename=attachment_filename,
+        )
+
+
+@app.post("/api/admin/wholesale/newsletter")
+async def admin_send_wholesale_newsletter(
+    background_tasks: BackgroundTasks,
+    subject: str = Form(...),
+    message: str = Form(...),
+    user_ids_json: str = Form("[]"),
+    file: UploadFile | None = File(None),
+    admin: models.User = Depends(security.get_current_admin_required),
+    db: Session = Depends(get_db),
+):
+    clean_subject = subject.strip()
+    clean_message = message.strip()
+    if not clean_subject:
+        raise HTTPException(status_code=400, detail="Укажите тему письма")
+    if not clean_message:
+        raise HTTPException(status_code=400, detail="Введите текст сообщения для рассылки")
+
+    try:
+        target_ids = json.loads(user_ids_json)
+        if not isinstance(target_ids, list):
+            target_ids = []
+    except Exception:
+        target_ids = []
+
+    query = db.query(models.User).filter(
+        models.User.wholesale_status == "approved",
+        models.User.role != "admin",
+    )
+    if target_ids:
+        query = query.filter(models.User.id.in_(target_ids))
+
+    users = query.all()
+    recipients = [
+        {
+            "email": u.email,
+            "companyName": u.company_name,
+            "fullName": u.full_name,
+        }
+        for u in users
+        if u.email
+    ]
+
+    if not recipients:
+        raise HTTPException(status_code=400, detail="Не выбрано ни одного одобренного юрлица с Email")
+
+    attachment_bytes = None
+    attachment_filename = None
+    if file is not None and file.filename:
+        raw_name = file.filename.strip()
+        if not raw_name.lower().endswith(".xlsx"):
+            raise HTTPException(status_code=400, detail="Вложение должно быть в формате .xlsx")
+        content = await file.read()
+        if len(content) > MAX_EXCEL_EMAIL_BYTES:
+            raise HTTPException(status_code=400, detail="Размер прайс-листа превышает 10 МБ")
+        if not content.startswith(XLSX_ZIP_SIGNATURE):
+            raise HTTPException(status_code=400, detail="Некорректный файл Excel")
+        attachment_bytes = content
+        attachment_filename = re.sub(r"[^A-Za-zА-Яа-яЁё0-9._-]", "_", raw_name)
+
+    background_tasks.add_task(
+        _send_bulk_wholesale_emails,
+        recipients=recipients,
+        subject=clean_subject,
+        message_text=clean_message,
+        attachment_bytes=attachment_bytes,
+        attachment_filename=attachment_filename,
+    )
+
+    return {"ok": True, "sentCount": len(recipients)}
+
+
 
 @app.get("/api/admin/orders")
 def admin_get_all_orders(
