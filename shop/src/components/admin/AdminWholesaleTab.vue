@@ -9,8 +9,10 @@ import {
   Send,
   Search,
   X,
-  FileSpreadsheet
+  FileSpreadsheet,
+  Paperclip
 } from 'lucide-vue-next'
+
 import { api } from '../../services/api.js'
 import { buildWholesalePriceBlob } from '../../utils/excelExport.js'
 import './admin.css'
@@ -96,9 +98,40 @@ const toggleSelectAllVisible = () => {
 const isNewsletterOpen = ref(false)
 const mailSubject = ref('Новое поступление и актуальный прайс-лист — ООО «Сандринтайм»')
 const mailMessage = ref('')
-const attachPriceList = ref(true)
 const isSendingMail = ref(false)
 const mailFeedback = ref({ type: '', text: '' })
+
+// Режим вложения: 'auto' (авто-прайс), 'custom' (свой файл), 'none' (без файла)
+const attachmentMode = ref('auto')
+const customExcelFile = ref(null)
+const customFileInputRef = ref(null)
+
+const onCustomFileChange = (event) => {
+  const file = event.target.files?.[0] || null
+  if (!file) return
+
+  const lower = file.name.toLowerCase()
+  if (!lower.endsWith('.xlsx') && !lower.endsWith('.xls')) {
+    mailFeedback.value = { type: 'error', text: 'Выберите файл Excel в формате .xlsx или .xls' }
+    event.target.value = ''
+    return
+  }
+  if (file.size > 10 * 1024 * 1024) {
+    mailFeedback.value = { type: 'error', text: 'Размер файла не должен превышать 10 МБ' }
+    event.target.value = ''
+    return
+  }
+
+  mailFeedback.value = { type: '', text: '' }
+  customExcelFile.value = file
+}
+
+const clearCustomFile = () => {
+  customExcelFile.value = null
+  if (customFileInputRef.value) {
+    customFileInputRef.value.value = ''
+  }
+}
 
 const handleSendNewsletter = async () => {
   mailFeedback.value = { type: '', text: '' }
@@ -108,6 +141,10 @@ const handleSendNewsletter = async () => {
   }
   if (!mailMessage.value.trim()) {
     mailFeedback.value = { type: 'error', text: 'Введите текст рассылки' }
+    return
+  }
+  if (attachmentMode.value === 'custom' && !customExcelFile.value) {
+    mailFeedback.value = { type: 'error', text: 'Прикрепите свой файл Excel или выберите другой режим' }
     return
   }
 
@@ -125,11 +162,15 @@ const handleSendNewsletter = async () => {
   try {
     let priceBlob = null
     let priceFilename = ''
-    if (attachPriceList.value) {
+
+    if (attachmentMode.value === 'auto') {
       const products = await api.getProducts()
       const built = buildWholesalePriceBlob(products)
       priceBlob = built.blob
       priceFilename = built.filename
+    } else if (attachmentMode.value === 'custom' && customExcelFile.value) {
+      priceBlob = customExcelFile.value
+      priceFilename = customExcelFile.value.name
     }
 
     const res = await api.adminSendWholesaleNewsletter({
@@ -145,6 +186,7 @@ const handleSendNewsletter = async () => {
       text: `Рассылка успешно запущена! Получателей: ${res.sentCount} чел.`
     }
     mailMessage.value = ''
+    clearCustomFile()
   } catch (err) {
     mailFeedback.value = {
       type: 'error',
@@ -154,6 +196,7 @@ const handleSendNewsletter = async () => {
     isSendingMail.value = false
   }
 }
+
 </script>
 
 
@@ -303,11 +346,46 @@ const handleSendNewsletter = async () => {
               ></textarea>
             </div>
 
-            <label class="checkbox-inline">
-              <input v-model="attachPriceList" type="checkbox" />
-              <FileSpreadsheet :size="15" style="color: #16a34a;" />
-              <span>Прикрепить актуальный оптовый прайс-лист (.xlsx) автоматически</span>
-            </label>
+            <div class="attachment-selector">
+              <span class="attachment-label">Вложение к письму:</span>
+
+              <div class="attachment-modes">
+                <label class="radio-pill" :class="{ active: attachmentMode === 'auto' }">
+                  <input v-model="attachmentMode" type="radio" value="auto" />
+                  <FileSpreadsheet :size="15" />
+                  <span>Авто-прайс с сайта (.xlsx)</span>
+                </label>
+
+                <label class="radio-pill" :class="{ active: attachmentMode === 'custom' }">
+                  <input v-model="attachmentMode" type="radio" value="custom" />
+                  <Paperclip :size="15" />
+                  <span>Свой файл Excel</span>
+                </label>
+
+                <label class="radio-pill" :class="{ active: attachmentMode === 'none' }">
+                  <input v-model="attachmentMode" type="radio" value="none" />
+                  <span>Без вложения</span>
+                </label>
+              </div>
+
+              <div v-if="attachmentMode === 'custom'" class="custom-file-box">
+                <input
+                  ref="customFileInputRef"
+                  type="file"
+                  accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+                  @change="onCustomFileChange"
+                />
+                <div v-if="customExcelFile" class="selected-file-chip">
+                  <FileSpreadsheet :size="15" style="color: #16a34a;" />
+                  <span>{{ customExcelFile.name }}</span>
+                  <span class="file-size-hint">({{ (customExcelFile.size / 1024).toFixed(1) }} КБ)</span>
+                  <button type="button" class="btn-remove-file" @click="clearCustomFile" title="Убрать файл">
+                    <X :size="14" />
+                  </button>
+                </div>
+              </div>
+            </div>
+
 
             <div v-if="mailFeedback.text" class="mail-feedback" :class="mailFeedback.type">
               {{ mailFeedback.text }}
@@ -599,4 +677,88 @@ const handleSendNewsletter = async () => {
   cursor: pointer;
   text-decoration: underline;
 }
+
+
+.attachment-selector {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.attachment-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #475569;
+}
+
+.attachment-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.radio-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 9px;
+  border: 1.5px solid #cbd5e1;
+  background-color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  color: #334155;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.radio-pill input[type='radio'] {
+  accent-color: #0284c7;
+}
+
+.radio-pill.active {
+  border-color: #0284c7;
+  background-color: #e0f2fe;
+  color: #0f172a;
+}
+
+.custom-file-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1.5px dashed #94a3b8;
+  background-color: #ffffff;
+}
+
+.selected-file-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 7px;
+  background-color: #dcfce7;
+  color: #166534;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.file-size-hint {
+  font-weight: 500;
+  opacity: 0.85;
+}
+
+.btn-remove-file {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  color: #b91c1c;
+  cursor: pointer;
+  padding: 2px;
+}
+
 </style>

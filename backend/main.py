@@ -986,15 +986,17 @@ async def admin_send_wholesale_newsletter(
     attachment_filename = None
     if file is not None and file.filename:
         raw_name = file.filename.strip()
-        if not raw_name.lower().endswith(".xlsx"):
-            raise HTTPException(status_code=400, detail="Вложение должно быть в формате .xlsx")
+        lower_name = raw_name.lower()
+        if not (lower_name.endswith(".xlsx") or lower_name.endswith(".xls")):
+            raise HTTPException(status_code=400, detail="Вложение должно быть в формате .xlsx или .xls")
         content = await file.read()
         if len(content) > MAX_EXCEL_EMAIL_BYTES:
-            raise HTTPException(status_code=400, detail="Размер прайс-листа превышает 10 МБ")
-        if not content.startswith(XLSX_ZIP_SIGNATURE):
-            raise HTTPException(status_code=400, detail="Некорректный файл Excel")
+            raise HTTPException(status_code=400, detail="Размер файла превышает 10 МБ")
+        if lower_name.endswith(".xlsx") and not content.startswith(XLSX_ZIP_SIGNATURE):
+            raise HTTPException(status_code=400, detail="Некорректный файл Excel (.xlsx)")
         attachment_bytes = content
         attachment_filename = re.sub(r"[^A-Za-zА-Яа-яЁё0-9._-]", "_", raw_name)
+
 
     background_tasks.add_task(
         _send_bulk_wholesale_emails,
