@@ -1265,6 +1265,42 @@ def admin_delete_product(
 def get_real_client_ip(request: Request) -> str:
     return request.headers.get("X-Real-IP") or get_remote_address(request)
 
+@app.post("/api/admin/products/bulk-delete")
+def admin_bulk_delete_products(
+    payload: dict,
+    admin: models.User = Depends(security.get_current_admin_required),
+    db: Session = Depends(get_db)
+):
+    """
+    Массовое удаление карточек товаров.
+    Строгое условие: остаток == 0 (или <= 0) И карточка скрыта (is_hidden == True).
+    """
+    raw_ids = payload.get("ids")
+    if not isinstance(raw_ids, list) or len(raw_ids) == 0:
+        raise HTTPException(status_code=400, detail="Не выбраны товары для удаления")
+
+    clean_ids = [int(i) for i in raw_ids if str(i).isdigit()]
+    products = db.query(models.Product).filter(models.Product.id.in_(clean_ids)).all()
+
+    deleted_count = 0
+    skipped_skus = []
+
+    for p in products:
+        if (p.stock or 0) <= 0 and bool(p.is_hidden):
+            db.delete(p)
+            deleted_count += 1
+        else:
+            skipped_skus.append(p.sku)
+
+    db.commit()
+    return {
+        "ok": True,
+        "deletedCount": deleted_count,
+        "skippedSkus": skipped_skus,
+    }
+
+
+
 @app.post("/api/admin/products/bulk-update")
 def admin_bulk_update_products(
     payload: dict,

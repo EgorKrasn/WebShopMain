@@ -319,6 +319,77 @@ const deleteProductItem = async (product) => {
     emit('error', err.message || 'Ошибка удаления товара')
   }
 }
+
+// --- Массовое удаление (только при stock <= 0 и isHidden === true) ---
+const selectedDeleteIds = ref(new Set())
+const isBulkDeleting = ref(false)
+
+const canProductBeBulkDeleted = (product) => {
+  return (product.stock ?? 0) <= 0 && Boolean(product.isHidden)
+}
+
+const isSelectedForDelete = (id) => selectedDeleteIds.value.has(id)
+
+const toggleSelectForDelete = (product) => {
+  if (!canProductBeBulkDeleted(product)) return
+  const next = new Set(selectedDeleteIds.value)
+  if (next.has(product.id)) {
+    next.delete(product.id)
+  } else {
+    next.add(product.id)
+  }
+  selectedDeleteIds.value = next
+}
+
+const deletableOnCurrentPage = computed(() => {
+  return paginatedProducts.value.filter((p) => canProductBeBulkDeleted(p))
+})
+
+const allDeletableOnPageSelected = computed(() => {
+  if (deletableOnCurrentPage.value.length === 0) return false
+  return deletableOnCurrentPage.value.every((p) => selectedDeleteIds.value.has(p.id))
+})
+
+const toggleSelectAllDeletableOnPage = () => {
+  const next = new Set(selectedDeleteIds.value)
+  if (allDeletableOnPageSelected.value) {
+    deletableOnCurrentPage.value.forEach((p) => next.delete(p.id))
+  } else {
+    deletableOnCurrentPage.value.forEach((p) => next.add(p.id))
+  }
+  selectedDeleteIds.value = next
+}
+
+const clearDeleteSelection = () => {
+  selectedDeleteIds.value = new Set()
+}
+
+const executeBulkDelete = async () => {
+  const ids = Array.from(selectedDeleteIds.value)
+  if (ids.length === 0) return
+
+  if (!confirm(`Безвозвратно удалить выбранные скрытые товары с нулевым остатком (${ids.length} шт.)?`)) {
+    return
+  }
+
+  isBulkDeleting.value = true
+  emit('error', '')
+  try {
+    const res = await api.adminBulkDeleteProducts(ids)
+    selectedDeleteIds.value = new Set()
+    emit('updated')
+    let msg = `Удалено карточек: ${res.deletedCount} шт.`
+    if (res.skippedSkus?.length) {
+      msg += ` (пропущено с остатком > 0 или не скрытых: ${res.skippedSkus.length})`
+    }
+    emit('toast', msg)
+  } catch (err) {
+    emit('error', err.message || 'Ошибка массового удаления товаров')
+  } finally {
+    isBulkDeleting.value = false
+  }
+}
+
 </script>
 
 
@@ -493,6 +564,31 @@ const deleteProductItem = async (product) => {
         </button>
       </div>
     </div>
+    <div v-if="selectedDeleteIds.size > 0" class="bulk-delete-bar">
+      <div class="bulk-save-info">
+        Выбрано для удаления (скрытые, остаток 0): <strong>{{ selectedDeleteIds.size }}</strong>
+      </div>
+      <div class="bulk-save-actions">
+        <button
+          type="button"
+          class="btn-discard-bulk"
+          :disabled="isBulkDeleting"
+          @click="clearDeleteSelection"
+        >
+          Снять выделение
+        </button>
+        <button
+          type="button"
+          class="btn-delete-bulk"
+          :disabled="isBulkDeleting"
+          @click="executeBulkDelete"
+        >
+          <Trash2 :size="15" />
+          <span>{{ isBulkDeleting ? 'Удаление...' : `Удалить выбранные (${selectedDeleteIds.size})` }}</span>
+        </button>
+      </div>
+    </div>
+
     <div v-if="filteredAndSortedProducts.length === 0" class="empty-box">
       <p>По заданным фильтрам товары не найдены.</p>
       <button v-if="hasActiveFilters" type="button" class="btn-reset-orders" @click="resetAllFilters">
@@ -505,6 +601,16 @@ const deleteProductItem = async (product) => {
         <table class="admin-table">
           <thead>
             <tr>
+              <th style="width: 38px; text-align: center;">
+                <input
+                  type="checkbox"
+                  :checked="allDeletableOnPageSelected"
+                  :disabled="deletableOnCurrentPage.length === 0"
+                  title="Выбрать все скрытые товары с остатком 0 на этой странице"
+                  @change="toggleSelectAllDeletableOnPage"
+                />
+              </th>
+
               <th>Артикул / Группа</th>
               <th>Товар</th>
               <th>Розница (BYN)</th>
@@ -520,6 +626,20 @@ const deleteProductItem = async (product) => {
               :key="p.id"
               :class="{ 'row-dirty': isRowDirty(p), 'row-hidden': p.isHidden }"
             >
+              <td style="text-align: center;">
+                <input
+                  type="checkbox"
+                  :checked="isSelectedForDelete(p.id)"
+                  :disabled="!canProductBeBulkDeleted(p)"
+                  :title="
+                    canProductBeBulkDeleted(p)
+                      ? 'Выбрать для удаления'
+                      : 'Удаление доступно только если остаток = 0 и карточка скрыта'
+                  "
+                  @change="toggleSelectForDelete(p)"
+                />
+              </td>
+
               <td>
                 <strong>{{ p.sku }}</strong>
                 <div v-if="p.groupId" class="group-cell-box">
@@ -1027,4 +1147,41 @@ const deleteProductItem = async (product) => {
   font-weight: 700;
   padding: 0 4px;
 }
+
+.bulk-delete-bar {
+  position: sticky;
+  top: 12px;
+  z-index: 49;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  border-radius: 14px;
+  background-color: #7f1d1d;
+  color: #ffffff;
+  box-shadow: 0 10px 25px rgba(127, 29, 29, 0.25);
+}
+
+.btn-delete-bulk {
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 9px;
+  border: none;
+  background-color: #ef4444;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn-delete-bulk:hover:not(:disabled) {
+  background-color: #dc2626;
+}
+
 </style>

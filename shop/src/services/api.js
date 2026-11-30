@@ -214,6 +214,13 @@ export const api = {
 			method: 'DELETE',
 		})
 	},
+	adminBulkDeleteProducts(ids) {
+		return request('/admin/products/bulk-delete', {
+			method: 'POST',
+			body: JSON.stringify({ ids }),
+		})
+	},
+
 	adminBulkUpdateProducts(payload) {
 		return request('/admin/products/bulk-update', {
 			method: 'POST',
