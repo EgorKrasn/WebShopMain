@@ -1,5 +1,6 @@
 <script setup>
-const emit = defineEmits(['select-category', 'open-auth', 'open-cart'])
+const emit = defineEmits(['select-category', 'open-auth', 'open-cart', 'go-about', 'go-cooperation'])
+
 
 const currentYear = new Date().getFullYear()
 
@@ -48,6 +49,9 @@ const scrollToCatalog = (category = '') => {
         <div class="footer-col">
           <h3 class="footer-heading">Покупателям</h3>
           <ul class="footer-links">
+            <li><a href="/about" @click.prevent="emit('go-about')">О компании ООО «Сандринтайм»</a></li>
+            <li><a href="/cooperation" @click.prevent="emit('go-cooperation')">Условия сотрудничества (Опт и Розница)</a></li>
+
             <li><button type="button" class="footer-link-btn" @click="emit('open-auth', 'register')">Регистрация юрлица / ИП (по УНП)</button></li>
             <li><button type="button" class="footer-link-btn" @click="emit('open-auth', 'login')">Вход в личный кабинет</button></li>
             <li><button type="button" class="footer-link-btn" @click="emit('open-cart')">Корзина и оформление заявки</button></li>

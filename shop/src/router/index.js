@@ -27,19 +27,19 @@ const router = createRouter({
 			component: EmptyRouteView,
 		},
 		{
+			path: '/about',
+			name: 'about',
+			component: EmptyRouteView,
+		},
+		{
+			path: '/cooperation',
+			name: 'cooperation',
+			component: EmptyRouteView,
+		},
+		{
 			path: '/product/:sku',
 			name: 'product',
 			component: EmptyRouteView,
-		},
-		{
-			path: '/admin/:section?',
-			name: 'admin',
-			component: EmptyRouteView,
-			meta: { requiresAuth: true },
-		},
-		{
-			path: '/:pathMatch(.*)*',
-			redirect: '/',
 		},
 	],
 })

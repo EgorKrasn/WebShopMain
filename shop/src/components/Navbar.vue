@@ -11,8 +11,11 @@ import {
   X,
   Search,
   ChevronRight,
-  LayoutGrid
+  LayoutGrid,
+  Info,
+  Handshake
 } from 'lucide-vue-next'
+
 import CategoryIcon from './CategoryIcon.vue'
 
 
@@ -39,8 +42,11 @@ const emit = defineEmits([
   'select-category',
   'open-account',
   'go-home',
-  'go-catalog'
+  'go-catalog',
+  'go-about',
+  'go-cooperation'
 ])
+
 
 
 
@@ -119,6 +125,27 @@ const selectCategory = (categoryName, subcategoryName = '') => {
           <Watch :size="16" :stroke-width="2.2" />
           <span>Каталог</span>
         </button>
+
+        <button
+          type="button"
+          class="nav-pill"
+          :class="{ active: $route.name === 'about' }"
+          @click="emit('go-about')"
+        >
+          <Info :size="16" :stroke-width="2.2" />
+          <span>О нас</span>
+        </button>
+
+        <button
+          type="button"
+          class="nav-pill"
+          :class="{ active: $route.name === 'cooperation' }"
+          @click="emit('go-cooperation')"
+        >
+          <Handshake :size="16" :stroke-width="2.2" />
+          <span>Сотрудничество</span>
+        </button>
+
 
         <button
           v-if="!currentUser"
@@ -267,7 +294,43 @@ const selectCategory = (categoryName, subcategoryName = '') => {
             <span class="cat-name">{{ cat.name }}</span>
             <ChevronRight :size="16" class="cat-arrow" />
           </li>
+          <li 
+            v-for="(cat, index) in categories" 
+            :key="cat.id"
+            class="category-item"
+            :class="{ active: activeCategory === index }"
+            @mouseenter="activeCategory = index"
+            @click="selectCategory(cat.name)"
+          >
+            <span class="cat-icon"><CategoryIcon :icon="cat.icon" :size="18" /></span>
+            <span class="cat-name">{{ cat.name }}</span>
+            <ChevronRight :size="16" class="cat-arrow" />
+          </li>
+
+          <!-- Информационные разделы (видны на мобильных устройствах в шторке) -->
+          <li class="drawer-info-divider">Информация</li>
+
+          <li
+            class="category-item drawer-info-item"
+            :class="{ active: $route.name === 'about' }"
+            @click="closeCatalog(); emit('go-about')"
+          >
+            <span class="cat-icon"><Info :size="18" /></span>
+            <span class="cat-name">О компании</span>
+            <ChevronRight :size="16" class="cat-arrow" />
+          </li>
+
+          <li
+            class="category-item drawer-info-item"
+            :class="{ active: $route.name === 'cooperation' }"
+            @click="closeCatalog(); emit('go-cooperation')"
+          >
+            <span class="cat-icon"><Handshake :size="18" /></span>
+            <span class="cat-name">Условия сотрудничества</span>
+            <ChevronRight :size="16" class="cat-arrow" />
+          </li>
         </ul>
+
 
 
         <div class="subcategory-panel" v-if="categories[activeCategory]">
@@ -903,6 +966,30 @@ padding: 0 14px;
 @media (max-width: 960px) {
   .desktop-nav {
     display: none;
+  }
+}
+
+
+.drawer-info-divider,
+.drawer-info-item {
+  display: none;
+}
+
+@media (max-width: 960px) {
+  .drawer-info-divider {
+    display: block;
+    padding: 12px 20px 6px;
+    margin-top: 6px;
+    border-top: 1px solid #cbd5e1;
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #64748b;
+  }
+
+  .drawer-info-item {
+    display: flex;
   }
 }
 

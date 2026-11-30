@@ -1,7 +1,8 @@
 <script setup>
 import { ref, reactive } from 'vue'
 import { Pencil, Trash2 } from 'lucide-vue-next'
-import CategoryIcon from '../CategoryIcon.vue'
+import CategoryIcon, { CATEGORY_ICON_OPTIONS } from '../CategoryIcon.vue'
+
 import { api } from '../../services/api.js'
 import { useBackdropClose } from '../../composables/useBackdropClose.js'
 import './admin.css'
@@ -15,16 +16,6 @@ const props = defineProps({
 
 const emit = defineEmits(['updated', 'toast', 'error'])
 
-const categoryIconOptions = [
-  { key: 'watch', label: 'Наручные' },
-  { key: 'clock', label: 'Настенные' },
-  { key: 'alarm', label: 'Будильники' },
-  { key: 'weather', label: 'Метео' },
-  { key: 'electronics', label: 'Электроника' },
-  { key: 'radio', label: 'Радио' },
-  { key: 'accessories', label: 'Аксессуары' },
-  { key: 'gift', label: 'Подарки' }
-]
 
 const isCategoryFormOpen = ref(false)
 const editingCategoryId = ref(null)
@@ -183,19 +174,20 @@ const deleteCategoryItem = async (cat) => {
 
           <div class="f-group">
             <label>Иконка раздела</label>
-            <div class="icon-picker-grid">
-              <button
-                v-for="opt in categoryIconOptions"
-                :key="opt.key"
-                type="button"
-                class="icon-pick-btn"
-                :class="{ active: categoryForm.icon === opt.key }"
-                @click="categoryForm.icon = opt.key"
-              >
-                <CategoryIcon :icon="opt.key" :size="18" />
-                <span>{{ opt.label }}</span>
-              </button>
-            </div>
+              <div class="icon-picker-grid">
+                <button
+                  v-for="opt in CATEGORY_ICON_OPTIONS"
+                  :key="opt.key"
+                  type="button"
+                  class="icon-pick-btn"
+                  :class="{ active: categoryForm.icon === opt.key }"
+                  @click="categoryForm.icon = opt.key"
+                >
+                  <CategoryIcon :icon="opt.key" :size="18" />
+                  <span>{{ opt.label }}</span>
+                </button>
+              </div>
+
           </div>
 
           <div class="attrs-editor">
@@ -236,14 +228,17 @@ const deleteCategoryItem = async (cat) => {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  padding: 8px 6px;
+  text-align: center;
+  gap: 5px;
+  padding: 8px 4px;
+  min-height: 58px;
   border-radius: 10px;
   border: 1.5px solid #cbd5e1;
   background-color: #ffffff;
   color: #334155;
   font-size: 11px;
   font-weight: 700;
+  line-height: 1.15;
   cursor: pointer;
   transition: all 0.15s ease;
 }
@@ -257,4 +252,5 @@ const deleteCategoryItem = async (cat) => {
   border-color: #0f172a;
   color: #A3D2F9;
 }
+
 </style>

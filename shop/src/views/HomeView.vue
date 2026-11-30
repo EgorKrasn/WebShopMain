@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import {
   ArrowRight,
   ArrowUpRight,
@@ -12,7 +12,6 @@ import {
 } from 'lucide-vue-next'
 import { resolveImageUrl } from '../services/api.js'
 import CategoryIcon from '../components/CategoryIcon.vue'
-
 
 const props = defineProps({
   categories: {
@@ -31,6 +30,8 @@ const props = defineProps({
 
 const emit = defineEmits([
   'go-catalog',
+  'go-about',
+  'go-cooperation',
   'select-category',
   'open-auth',
   'open-account',
@@ -47,7 +48,50 @@ const featuredProducts = computed(() => {
 const formatPrice = (value) => {
   return Number(value || 0).toFixed(2).replace('.', ',')
 }
+
+// --- Логика анимированных стрелочных часов (60 FPS, локальное время пользователя) ---
+const hourDeg = ref(0)
+const minuteDeg = ref(0)
+const secondDeg = ref(0)
+const digitalTime = ref('')
+let rafId = null
+
+// 60 минутных и 12 часовых делений циферблата
+const dialTicks = Array.from({ length: 60 }, (_, i) => ({
+  angle: i * 6,
+  isHour: i % 5 === 0,
+  isQuarter: i % 15 === 0
+}))
+
+const updateClock = () => {
+  const now = new Date()
+  const ms = now.getMilliseconds()
+  const sec = now.getSeconds() + ms / 1000
+  const min = now.getMinutes() + sec / 60
+  const hr = (now.getHours() % 12) + min / 60
+
+  secondDeg.value = sec * 6
+  minuteDeg.value = min * 6
+  hourDeg.value = hr * 30
+
+  const hh = String(now.getHours()).padStart(2, '0')
+  const mm = String(now.getMinutes()).padStart(2, '0')
+  digitalTime.value = `${hh}:${mm}`
+
+  rafId = requestAnimationFrame(updateClock)
+}
+
+onMounted(() => {
+  updateClock()
+})
+
+onUnmounted(() => {
+  if (rafId !== null) {
+    cancelAnimationFrame(rafId)
+  }
+})
 </script>
+
 
 <template>
   <div class="home-page">
@@ -121,26 +165,82 @@ const formatPrice = (value) => {
           </div>
         </div>
 
-        <!-- Декоративный визуальный блок справа -->
+        <!-- Анимированные стрелочные часы справа в Hero -->
         <div class="hero-visual">
           <div class="clock-showcase">
             <div class="clock-ring outer"></div>
             <div class="clock-ring inner"></div>
-            <div class="clock-center-card">
-              <div class="clock-emoji">
-                <Watch :size="44" :stroke-width="1.8" color="#A3D2F9" />
-              </div>
 
-              <div class="clock-brand">SANDRIN<span class="gold">TIME</span></div>
-              <div class="clock-sub">Розница и Опт • B2C / B2B</div>
-              <div class="clock-tags">
-                <span>Кварц и механика</span>
-                <span>Интерьерные</span>
-                <span>Смарт-часы</span>
-              </div>
+            <div class="analog-clock-frame">
+              <svg
+                viewBox="0 0 260 260"
+                class="analog-clock-svg"
+                role="img"
+                aria-label="Стрелочные часы СандринТайм"
+              >
+                <defs>
+                  <radialGradient id="dialGrad" cx="50%" cy="35%" r="65%">
+                    <stop offset="0%" stop-color="#1e293b" />
+                    <stop offset="100%" stop-color="#0f172a" />
+                  </radialGradient>
+                </defs>
+
+                <!-- Корпус и безель -->
+                <circle cx="130" cy="130" r="122" fill="url(#dialGrad)" stroke="#A3D2F9" stroke-width="2.5" stroke-opacity="0.65" />
+                <circle cx="130" cy="130" r="114" fill="none" stroke="#f59e0b" stroke-width="1" stroke-opacity="0.35" />
+
+                <!-- 60 рисок циферблата -->
+                <g v-for="(tick, idx) in dialTicks" :key="idx" :transform="`rotate(${tick.angle} 130 130)`">
+                  <line
+                    x1="130"
+                    :y1="tick.isQuarter ? 16 : tick.isHour ? 18 : 20"
+                    x2="130"
+                    :y2="tick.isQuarter ? 30 : tick.isHour ? 27 : 24"
+                    :stroke="tick.isQuarter ? '#f59e0b' : tick.isHour ? '#A3D2F9' : '#64748b'"
+                    :stroke-width="tick.isQuarter ? 2.6 : tick.isHour ? 1.8 : 1"
+                    stroke-linecap="round"
+                  />
+                </g>
+
+                <!-- Фирменная маркировка циферблата -->
+                <text x="130" y="76" text-anchor="middle" class="svg-brand-top">
+                  SANDRIN<tspan fill="#f59e0b">TIME</tspan>
+                </text>
+                <text x="130" y="90" text-anchor="middle" class="svg-brand-sub">
+                  MINSK • BELARUS
+                </text>
+
+                <!-- Окошко цифрового времени внизу циферблата -->
+                <rect x="103" y="166" width="54" height="20" rx="5" fill="#0b1220" stroke="#A3D2F9" stroke-opacity="0.35" stroke-width="1" />
+                <text x="130" y="180" text-anchor="middle" class="svg-digital-readout">
+                  {{ digitalTime }}
+                </text>
+
+                <!-- Часовая стрелка (от центра к краю) -->
+                <g :transform="`rotate(${hourDeg} 130 130)`">
+                  <line x1="130" y1="130" x2="130" y2="74" stroke="#f8fafc" stroke-width="5" stroke-linecap="round" />
+                  <line x1="130" y1="122" x2="130" y2="80" stroke="#A3D2F9" stroke-width="1.6" stroke-linecap="round" />
+                </g>
+
+                <!-- Минутная стрелка (от центра к краю) -->
+                <g :transform="`rotate(${minuteDeg} 130 130)`">
+                  <line x1="130" y1="130" x2="130" y2="46" stroke="#A3D2F9" stroke-width="3.4" stroke-linecap="round" />
+                </g>
+
+                <!-- Секундная стрелка (от центра к краю, плавный ход 60 FPS) -->
+                <g :transform="`rotate(${secondDeg} 130 130)`">
+                  <line x1="130" y1="130" x2="130" y2="34" stroke="#f59e0b" stroke-width="1.8" stroke-linecap="round" />
+                </g>
+
+                <!-- Центральная ось стрелок -->
+                <circle cx="130" cy="130" r="6" fill="#0f172a" stroke="#f59e0b" stroke-width="2.4" />
+                <circle cx="130" cy="130" r="2" fill="#A3D2F9" />
+
+              </svg>
             </div>
           </div>
         </div>
+
       </section>
 
       <!-- 2. КАТЕГОРИИ ТОВАРОВ -->
@@ -183,29 +283,45 @@ const formatPrice = (value) => {
       <section class="about-grid">
         <div class="about-card">
           <span class="section-eyebrow dark">О компании</span>
-          <h2 class="about-title">ООО «Сандринтайм» — надёжный партнёр в мире часов</h2>
+          <h2 class="about-title">ООО «Сандринтайм» — большой выбор часов по доступным ценам</h2>
           <p class="about-text">
-            Мы специализируемся на поставках наручных часов, настенных и настольных интерьерных 
-            моделей, будильников и современной домашней электроники. Наша цель — сделать покупку 
-            качественных часов простой и прозрачной как для частного покупателя, так и для 
-            торговых сетей и корпоративных заказчиков.
+            Мы занимаемся оптовыми и розничными продажами наручных, настенных, настольных и электронных часов, будильников, калькуляторов и фоторамок в Беларуси. Предлагаем популярные и востребованные модели от проверенных поставщиков со всеми требуемыми законодательством документами.
           </p>
           <ul class="about-checklist">
             <li>
               <span class="check-badge"><Check :size="14" :stroke-width="3" /></span>
-              <span>Только проверенные механизмы и официальная гарантия качества</span>
-            </li>
-
-            <li>
-              <span class="check-badge">✓</span>
-              <span>Актуальные складские остатки и реальные фото каждого артикула</span>
+              <span>Собственный торговый павильон в Минске (рынок «ЭКСПОБЕЛ») и резервирование на складе</span>
             </li>
             <li>
-              <span class="check-badge">✓</span>
-              <span>Удобный самовывоз в Минске (ТЦ «ЭКСПОБЕЛ») и отправка по всей стране</span>
+              <span class="check-badge"><Check :size="14" :stroke-width="3" /></span>
+              <span>Доставка по всей РБ (условия для оптовых заказов оговариваются с менеджером) и самовывоз</span>
+            </li>
+            <li>
+              <span class="check-badge"><Check :size="14" :stroke-width="3" /></span>
+              <span>Внимательный подход к розничным покупателям, ИП и юридическим лицам</span>
             </li>
           </ul>
+
+          <div style="display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px;">
+            <button
+              type="button"
+              class="btn-secondary-hero"
+              style="height: 42px; padding: 0 18px; font-size: 13.5px;"
+              @click="emit('go-about')"
+            >
+              Подробнее о компании →
+            </button>
+            <button
+              type="button"
+              class="btn-secondary-hero"
+              style="height: 42px; padding: 0 18px; font-size: 13.5px;"
+              @click="emit('go-cooperation')"
+            >
+              Условия сотрудничества
+            </button>
+          </div>
         </div>
+
 
         <!-- Карточки функционала сайта -->
         <div class="features-stack">
@@ -525,61 +641,49 @@ const formatPrice = (value) => {
   border-color: rgba(245, 158, 11, 0.28);
 }
 
-.clock-center-card {
+.analog-clock-frame {
   position: relative;
   z-index: 2;
-  width: 230px;
-  height: 230px;
+  width: 248px;
+  height: 248px;
   border-radius: 50%;
-  background: radial-gradient(circle at top, #1e293b 0%, #0f172a 100%);
-  border: 2px solid rgba(163, 210, 249, 0.5);
-  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.45);
+  box-shadow:
+    0 18px 40px rgba(0, 0, 0, 0.5),
+    0 0 28px rgba(163, 210, 249, 0.16);
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  text-align: center;
-  padding: 20px;
 }
 
-.clock-emoji {
-  font-size: 46px;
-  margin-bottom: 6px;
+.analog-clock-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
-.clock-brand {
-  font-size: 18px;
+.svg-brand-top {
+  font-size: 12px;
   font-weight: 900;
-  letter-spacing: 1.5px;
-  color: #ffffff;
+  letter-spacing: 1.6px;
+  fill: #ffffff;
 }
 
-.clock-brand .gold {
-  color: #f59e0b;
+.svg-brand-sub {
+  font-size: 7.5px;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+  fill: #A3D2F9;
+  opacity: 0.85;
 }
 
-.clock-sub {
+.svg-digital-readout {
   font-size: 11px;
-  color: #A3D2F9;
-  font-weight: 600;
-  margin-top: 2px;
-  margin-bottom: 10px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  fill: #A3D2F9;
+  font-variant-numeric: tabular-nums;
 }
 
-.clock-tags {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 4px;
-}
-
-.clock-tags span {
-  font-size: 10px;
-  padding: 2px 7px;
-  border-radius: 999px;
-  background-color: rgba(255, 255, 255, 0.08);
-  color: #cbd5e1;
-}
 
 /* 2. ОБЩИЕ ЗАГОЛОВКИ СЕКЦИЙ */
 .section-block {

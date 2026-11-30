@@ -17,6 +17,10 @@ import { ArrowLeft, Settings, CheckCircle2 } from 'lucide-vue-next'
 import { useBackdropClose } from './composables/useBackdropClose.js'
 import MobileBottomNav from './components/MobileBottomNav.vue'
 
+import AboutView from './views/AboutView.vue'
+import CooperationView from './views/CooperationView.vue'
+
+
 
 
 
@@ -359,10 +363,15 @@ watch(
       return
     }
 
+    const titlesByRoute = {
+      catalog: 'Каталог часов и интерьерной электроники — СандринТайм',
+      about: 'О компании ООО «Сандринтайм» — СандринТайм',
+      cooperation: 'Условия сотрудничества для оптовых и розничных клиентов — СандринТайм'
+    }
     const defaultTitle =
-      currentRouteName === 'catalog'
-        ? 'Каталог часов и интерьерной электроники — СандринТайм'
-        : 'СандринТайм — интернет-магазин часов и интерьерной электроники в Беларуси'
+      titlesByRoute[currentRouteName] ||
+      'СандринТайм — интернет-магазин часов и интерьерной электроники в Беларуси'
+
     const defaultDesc =
       'Наручные, настенные и настольные часы, будильники, метеостанции и интерьерная электроника. Розница и оптовые поставки по всей Беларуси.'
 
@@ -465,6 +474,17 @@ const goToCatalog = () => {
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
+const goToAbout = () => {
+  router.push({ name: 'about' })
+  window.scrollTo({ top: 0, behavior: 'smooth' })
+}
+
+const goToCooperation = () => {
+  router.push({ name: 'cooperation' })
+  window.scrollTo({ top: 0, behavior: 'smooth' })
+}
+
+
 // Если пользователь начал вводить поиск с главной страницы — автоматически открываем каталог
 watch(searchQuery, (newVal) => {
   if (newVal.trim() && route.name === 'home') {
@@ -512,7 +532,10 @@ watch(searchQuery, (newVal) => {
       @select-category="handleSelectCategory"
       @go-home="goToHome"
       @go-catalog="goToCatalog"
+      @go-about="goToAbout"
+      @go-cooperation="goToCooperation"
     />
+
 
 
 
@@ -533,48 +556,64 @@ watch(searchQuery, (newVal) => {
       />
 
 
-      <div v-else class="shop-shell">
-        <CategorySidebar
-          v-if="route.name !== 'home'"
+    <div v-else class="shop-shell">
+      <CategorySidebar
+        v-if="route.name === 'catalog' || route.name === 'product'"
+        :categories="categories"
+        :selected-category="selectedCategory"
+        :selected-subcategory="selectedSubcategory"
+        @select-category="handleSelectCategory"
+      />
+
+      <div class="shop-content-area">
+        <HomeView
+          v-if="route.name === 'home'"
           :categories="categories"
-          :selected-category="selectedCategory"
-          :selected-subcategory="selectedSubcategory"
+          :products="allProducts"
+          :current-user="currentUser"
+          @go-catalog="goToCatalog"
+          @go-about="goToAbout"
+          @go-cooperation="goToCooperation"
           @select-category="handleSelectCategory"
+          @open-auth="openAuth"
+          @open-account="openAccountModal"
+          @select-product="openProductModal"
         />
 
-        <div class="shop-content-area">
-          <HomeView
-            v-if="route.name === 'home'"
-            :categories="categories"
-            :products="allProducts"
-            :current-user="currentUser"
-            @go-catalog="goToCatalog"
-            @select-category="handleSelectCategory"
-            @open-auth="openAuth"
-            @open-account="openAccountModal"
-            @select-product="openProductModal"
-          />
+        <AboutView
+          v-else-if="route.name === 'about'"
+          @go-catalog="goToCatalog"
+          @go-cooperation="goToCooperation"
+          @open-auth="openAuth"
+        />
 
-          <ProductCatalog 
-            v-else
-            :products="allProducts"
-            :user-role="userRole"
-            :current-user="currentUser"
-            :cart-items="cartItems"
-            :search-query="searchQuery"
-            :selected-category="selectedCategory"
-            :selected-subcategory="selectedSubcategory"
-            @update-search="searchQuery = $event"
-            @select-product="openProductModal"
-            @add-to-cart="handleAddToCart"
-            @update-qty="handleUpdateQty"
-            @set-qty="handleSetQty"
-            @reset-filters="resetFilters"
-          />
+        <CooperationView
+          v-else-if="route.name === 'cooperation'"
+          :current-user="currentUser"
+          @open-auth="openAuth"
+          @open-account="openAccountModal"
+          @go-catalog="goToCatalog"
+        />
 
-
-        </div>
+        <ProductCatalog 
+          v-else
+          :products="allProducts"
+          :user-role="userRole"
+          :current-user="currentUser"
+          :cart-items="cartItems"
+          :search-query="searchQuery"
+          :selected-category="selectedCategory"
+          :selected-subcategory="selectedSubcategory"
+          @update-search="searchQuery = $event"
+          @select-product="openProductModal"
+          @add-to-cart="handleAddToCart"
+          @update-qty="handleUpdateQty"
+          @set-qty="handleSetQty"
+          @reset-filters="resetFilters"
+        />
       </div>
+    </div>
+
     </main>
 
 
@@ -612,11 +651,14 @@ watch(searchQuery, (newVal) => {
       @checkout="handleCheckout"
     />
 
-      <Footer 
+    <Footer 
       @select-category="handleSelectCategory"
       @open-auth="openAuth"
       @open-cart="isCartOpen = true"
+      @go-about="goToAbout"
+      @go-cooperation="goToCooperation"
     />
+
 
     <MobileBottomNav
       v-if="!isAdminPage"
@@ -833,5 +875,14 @@ body {
   }
 }
 
+@media (min-width: 961px) {
+  .shop-content-area .home-page,
+  .shop-content-area .info-page,
+  .shop-content-area .catalog-section {
+    padding-left: 0;
+    padding-right: 0;
+    padding-top: 0;
+  }
+}
 
 </style>
