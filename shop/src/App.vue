@@ -3,6 +3,7 @@ import { watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ref, computed, onMounted, defineAsyncComponent } from 'vue'
 import { api, resolveImageUrl } from './services/api.js'
+import { useAuth } from './composables/useAuth.js'
 
 import Navbar from './components/Navbar.vue'
 import ProductCatalog from './components/ProductCatalog.vue'
@@ -20,12 +21,19 @@ import MobileBottomNav from './components/MobileBottomNav.vue'
 import AboutView from './views/AboutView.vue'
 import CooperationView from './views/CooperationView.vue'
 
-
-
-
-
-
 const AdminPanel = defineAsyncComponent(() => import('./components/AdminPanel.vue'))
+
+// === Auth Composable ===
+const {
+  currentUser,
+  userOrders,
+  userRole,
+  isAdmin,
+  loadUserOrders,
+  setUser,
+  handleLogout: authLogout,
+  initAuth
+} = useAuth()
 
 const isAuthModalOpen = ref(false)
 const authModalMode = ref('login')
@@ -34,22 +42,12 @@ const isAccountOpen = ref(false)
 const cartItems = ref([])
 const selectedProduct = ref(null)
 const orderSuccessInfo = ref(null)
-
-const currentUser = ref(null)
-const userOrders = ref([])
-
 const pendingCartAction = ref(null)
 
 const route = useRoute()
 const router = useRouter()
 
 const successBackdrop = useBackdropClose(() => { orderSuccessInfo.value = null })
-
-
-
-const userRole = computed(() => {
-  return currentUser.value?.role || 'retail'
-})
 
 const searchQuery = ref('')
 const selectedCategory = ref('')
@@ -69,24 +67,6 @@ const handleSelectCategory = (payload) => {
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
-
-const loadUserOrders = async () => {
-  const token = localStorage.getItem('sandrintime_token')
-  if (!token || !currentUser.value) {
-    userOrders.value = []
-    return
-  }
-  try {
-    userOrders.value = await api.getOrders()
-  } catch (err) {
-    console.error('Ошибка загрузки заявок:', err)
-    if (err.message.includes('Сессия истекла')) {
-      handleLogout()
-    }
-  }
-}
-
-
 const totalCartCount = computed(() => {
   return cartItems.value.reduce((sum, item) => sum + item.quantity, 0)
 })
@@ -98,28 +78,10 @@ const openAuth = (mode = 'login') => {
 
 const handleAuthSuccess = async (result) => {
   const updatedUser = result?.user || result
+  const token = result?.access_token || result?.token
   if (!updatedUser) return
 
-  currentUser.value = {
-    id: updatedUser.id,
-    role: updatedUser.role,
-    wholesaleStatus: updatedUser.wholesaleStatus || null,
-    email: updatedUser.email,
-    name: updatedUser.name,
-    companyName: updatedUser.companyName || null,
-    contactName: updatedUser.contactName,
-    unp: updatedUser.unp
-  }
-
-  localStorage.setItem('sandrintime_user', JSON.stringify(currentUser.value))
-
-  if (result?.access_token) {
-    localStorage.setItem('sandrintime_token', result.access_token)
-  } else if (result?.token) {
-    localStorage.setItem('sandrintime_token', result.token)
-  }
-
-  await loadUserOrders()
+  await setUser(updatedUser, token)
 
   if (pendingCartAction.value) {
     const { product, quantity } = pendingCartAction.value
@@ -128,27 +90,10 @@ const handleAuthSuccess = async (result) => {
   }
 }
 
-
-watch(
-  () => currentUser.value?.role,
-  (newRole) => {
-    if (newRole) {
-      
-      localStorage.setItem('sandrintime_role', newRole)
-    } else {
-      
-      localStorage.setItem('sandrintime_role', 'retail')
-    }
-  }
-)
-
-
 const handleLogout = () => {
-  currentUser.value = null
-  userOrders.value = []
-  localStorage.removeItem('sandrintime_user')
-  localStorage.removeItem('sandrintime_token')
+  authLogout()
   localStorage.removeItem('sandrintime_cart')
+  cartItems.value = []
 }
 
 const openAccountModal = async () => {
@@ -161,7 +106,6 @@ const resetFilters = () => {
   selectedCategory.value = ''
   selectedSubcategory.value = ''
 }
-
 
 const handleAddToCart = (product) => {
   addProductWithQuantity(product, 1)
@@ -195,8 +139,6 @@ const addProductWithQuantity = (product, qtyToAdd) => {
     })
   }
 }
-
-
 
 const handleRepeatOrder = (itemsToRepeat) => {
   itemsToRepeat.forEach((item) => {
@@ -248,7 +190,6 @@ const handleClearCart = () => {
   cartItems.value = []
 }
 
-
 const handleCheckout = async (orderPayload) => {
   const isEuropost = orderPayload.delivery?.method === 'europost'
 
@@ -279,8 +220,6 @@ const handleCheckout = async (orderPayload) => {
 
 const allProducts = ref([])
 
-
-// 1. Открытие карточки товара (меняет URL на /product/ST-1111)
 const openProductModal = (product) => {
   if (!product) return
   selectedProduct.value = product
@@ -289,7 +228,6 @@ const openProductModal = (product) => {
   }
 }
 
-// 2. Закрытие карточки товара (возвращает URL на /)
 const closeProductModal = () => {
   selectedProduct.value = null
   if (route.name === 'product') {
@@ -297,8 +235,6 @@ const closeProductModal = () => {
   }
 }
 
-
-// 3. Переключение цвета внутри модального окна (обновляет URL на артикул нового цвета)
 const handleSelectVariant = (variantId) => {
   const target = allProducts.value.find((item) => item.id === variantId)
   if (target) {
@@ -306,8 +242,6 @@ const handleSelectVariant = (variantId) => {
   }
 }
 
-// 4. Автоматическое открытие карточки, если зашли по прямой ссылке /product/ST-1111
-// или нажали кнопку «Назад / Вперёд» в браузере
 watch(
   [() => route.params.sku, allProducts],
   ([sku, productsList]) => {
@@ -385,7 +319,6 @@ watch(
   { immediate: true }
 )
 
-
 const loadProducts = async () => {
   try {
     const serverProducts = await api.getProducts()
@@ -398,10 +331,8 @@ const loadProducts = async () => {
 }
 
 onMounted(async () => {
-  // 0. Загружаем категории и товары параллельно
   await Promise.all([loadCategories(), loadProducts()])
 
-  // 1. Восстанавливаем корзину из localStorage
   const savedCart = localStorage.getItem('sandrintime_cart')
   if (savedCart) {
     try {
@@ -414,18 +345,8 @@ onMounted(async () => {
     }
   }
 
-  // 2. Восстанавливаем пользователя
-  const savedUser = localStorage.getItem('sandrintime_user')
-  if (savedUser) {
-    try {
-      currentUser.value = JSON.parse(savedUser)
-      await loadUserOrders()
-    } catch {
-      localStorage.removeItem('sandrintime_user')
-    }
-  }
+  await initAuth()
 })
-
 
 watch(
   cartItems,
@@ -435,7 +356,6 @@ watch(
   { deep: true }
 )
 
-const isAdmin = computed(() => currentUser.value?.role === 'admin')
 const isAdminPage = computed(() => route.name === 'admin')
 
 const openAdminPanel = () => {
@@ -447,7 +367,16 @@ const openAdminPanel = () => {
 const closeAdminPanel = () => {
   router.push({ name: 'home' })
 }
-watch([isAdminPage, currentUser], ([inAdmin]) => { if (inAdmin && !isAdmin.value) router.replace({ name: 'home' }) }, { immediate: true })
+
+watch(
+  [isAdminPage, currentUser],
+  ([inAdmin]) => { 
+    if (inAdmin && !isAdmin.value) {
+      router.replace({ name: 'home' }) 
+    }
+  },
+  { immediate: true }
+)
 
 const categories = ref([])
 
@@ -461,7 +390,6 @@ const loadCategories = async () => {
     console.warn('Не удалось загрузить категории:', err.message)
   }
 }
-
 
 const goToHome = () => {
   resetFilters()
@@ -484,17 +412,12 @@ const goToCooperation = () => {
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
-
-// Если пользователь начал вводить поиск с главной страницы — автоматически открываем каталог
 watch(searchQuery, (newVal) => {
   if (newVal.trim() && route.name === 'home') {
     router.push({ name: 'catalog' })
   }
 })
-
-
 </script>
-
 
 
 
