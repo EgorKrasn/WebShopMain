@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ref, computed, onMounted, defineAsyncComponent } from 'vue'
 import { api, resolveImageUrl } from './services/api.js'
 import { useAuth } from './composables/useAuth.js'
+import { useCart } from './composables/useCart.js'
 
 import Navbar from './components/Navbar.vue'
 import ProductCatalog from './components/ProductCatalog.vue'
@@ -39,11 +40,31 @@ const isAuthModalOpen = ref(false)
 const authModalMode = ref('login')
 const isCartOpen = ref(false)
 const isAccountOpen = ref(false)
-const cartItems = ref([])
 const selectedProduct = ref(null)
 const orderSuccessInfo = ref(null)
 const pendingCartAction = ref(null)
 
+// === Cart Composable ===
+// pendingCartAction — UI-состояние; useCart сообщает о необходимости авторизации через onUnauthorized
+// pendingCartAction is UI state; useCart calls onUnauthorized to request auth
+const {
+  cartItems,
+  totalCartCount,
+  addProduct,
+  addToCart: handleAddToCart,
+  repeatOrder,
+  updateQty: handleUpdateQty,
+  setQty: handleSetQty,
+  removeItem: handleRemoveItem,
+  clearCart: handleClearCart,
+  checkout,
+} = useCart({
+  currentUser,
+  onUnauthorized: (product, quantity) => {
+    pendingCartAction.value = { product, quantity }
+    openAuth('login')
+  },
+})
 const route = useRoute()
 const router = useRouter()
 
@@ -67,9 +88,6 @@ const handleSelectCategory = (payload) => {
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
-const totalCartCount = computed(() => {
-  return cartItems.value.reduce((sum, item) => sum + item.quantity, 0)
-})
 
 const openAuth = (mode = 'login') => {
   authModalMode.value = mode
@@ -86,14 +104,15 @@ const handleAuthSuccess = async (result) => {
   if (pendingCartAction.value) {
     const { product, quantity } = pendingCartAction.value
     pendingCartAction.value = null
-    addProductWithQuantity(product, quantity)
+    addProduct(product, quantity)
   }
 }
 
 const handleLogout = () => {
   authLogout()
-  localStorage.removeItem('sandrintime_cart')
-  cartItems.value = []
+  // Очистка корзины: watch в useCart сохранит пустой массив в localStorage
+  // Cart clear: useCart's watch persists the empty array to localStorage
+  handleClearCart()
 }
 
 const openAccountModal = async () => {
@@ -107,94 +126,24 @@ const resetFilters = () => {
   selectedSubcategory.value = ''
 }
 
-const handleAddToCart = (product) => {
-  addProductWithQuantity(product, 1)
-}
-
+// Обёртка для шаблона: ProductModal шлёт объект { product, quantity }
+// Template wrapper: ProductModal emits { product, quantity }
 const handleAddFromModal = ({ product, quantity }) => {
-  addProductWithQuantity(product, quantity)
+  addProduct(product, quantity)
 }
 
-const addProductWithQuantity = (product, qtyToAdd) => {
-  if (!currentUser.value) {
-    pendingCartAction.value = { product, quantity: qtyToAdd }
-    openAuth('login')
-    return
-  }
-
-  const existing = cartItems.value.find((item) => item.id === product.id)
-  if (existing) {
-    existing.quantity += qtyToAdd
-  } else {
-    cartItems.value.push({
-      id: product.id,
-      sku: product.sku,
-      name: product.name,
-      icon: product.icon,
-      image: product.image || null,
-      retailPrice: product.retailPrice,
-      wholesalePrice: product.wholesalePrice,
-      minWholesaleQty: product.minWholesaleQty || 1,
-      quantity: qtyToAdd
-    })
-  }
-}
-
-const handleRepeatOrder = (itemsToRepeat) => {
-  itemsToRepeat.forEach((item) => {
-    const existing = cartItems.value.find((c) => c.id === item.product_id)
-    if (existing) {
-      existing.quantity += item.quantity
-    } else {
-      cartItems.value.push({
-        id: item.product_id,
-        sku: item.sku,
-        name: item.name,
-        icon: '⌚',
-        image: null,
-        retailPrice: item.unit_price,
-        wholesalePrice: item.unit_price,
-        quantity: item.quantity
-      })
-    }
-  })
+// Обёртка: повтор заказа + открытие корзины (UI-состояние)
+// Wrapper: repeat an order + open the cart (UI state)
+const handleRepeatOrder = (items) => {
+  repeatOrder(items)
   isCartOpen.value = true
-}
-
-const handleUpdateQty = ({ id, delta }) => {
-  const item = cartItems.value.find((i) => i.id === id)
-  if (!item) return
-
-  item.quantity += delta
-  if (item.quantity <= 0) {
-    handleRemoveItem(id)
-  }
-}
-
-const handleSetQty = ({ id, quantity }) => {
-  if (quantity <= 0) {
-    handleRemoveItem(id)
-    return
-  }
-  const target = cartItems.value.find((item) => item.id === id)
-  if (target) {
-    target.quantity = quantity
-  }
-}
-
-const handleRemoveItem = (id) => {
-  cartItems.value = cartItems.value.filter((i) => i.id !== id)
-}
-
-const handleClearCart = () => {
-  cartItems.value = []
 }
 
 const handleCheckout = async (orderPayload) => {
   const isEuropost = orderPayload.delivery?.method === 'europost'
 
   try {
-    const createdOrder = await api.createOrder(orderPayload)
+    const createdOrder = await checkout(orderPayload)
 
     if (currentUser.value) {
       await loadUserOrders()
@@ -208,10 +157,9 @@ const handleCheckout = async (orderPayload) => {
         : 'Заявка отправлена в обработку.',
       subtext: isEuropost
         ? 'Вы можете отслеживать статус заявки в личном кабинете. Менеджер свяжется с вами после расчёта стоимости доставки Европочтой.'
-        : 'Вы можете отслеживать статус заявки в личном кабинете. Ожидайте звонка менеджера.'
+        : 'Вы можете отслеживать статус заявки в личном кабинете. Ожидайте звонка менеджера.',
     }
 
-    cartItems.value = []
     isCartOpen.value = false
   } catch (err) {
     alert(`Не удалось отправить заявку на сервер: ${err.message}`)
@@ -331,30 +279,14 @@ const loadProducts = async () => {
 }
 
 onMounted(async () => {
+  // Загружаем категории и товары параллельно; корзина уже восстановлена в useCart
+  // Load categories & products in parallel; cart is restored by useCart already
   await Promise.all([loadCategories(), loadProducts()])
 
-  const savedCart = localStorage.getItem('sandrintime_cart')
-  if (savedCart) {
-    try {
-      const parsedCart = JSON.parse(savedCart)
-      if (Array.isArray(parsedCart)) {
-        cartItems.value = parsedCart
-      }
-    } catch {
-      localStorage.removeItem('sandrintime_cart')
-    }
-  }
-
+  // Восстанавливаем пользователя и его заказы через useAuth
+  // Restore user + orders via useAuth
   await initAuth()
 })
-
-watch(
-  cartItems,
-  (newCart) => {
-    localStorage.setItem('sandrintime_cart', JSON.stringify(newCart))
-  },
-  { deep: true }
-)
 
 const isAdminPage = computed(() => route.name === 'admin')
 
