@@ -18,12 +18,10 @@ import telegram_service
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from PIL import Image, ImageOps, UnidentifiedImageError
 from starlette.background import BackgroundTask
 
 
 from sqlalchemy.orm import Session
-from passlib.context import CryptContext
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
@@ -34,6 +32,20 @@ import security
 from database import engine, get_db, SessionLocal
 
 from sqlalchemy import text
+
+# Общие утилиты и сервисы / Shared utilities and services
+from utils.files import cleanup_temp_file
+from utils.images import (
+    ALLOWED_IMAGE_EXTENSIONS,
+    MAX_IMAGE_UPLOAD_BYTES,
+    is_valid_image_bytes,
+    process_image_to_optimized_png,
+)
+from services.auth_service import (
+    build_auth_response,
+    hash_password,
+    verify_password,
+)
 
 load_dotenv()
 
@@ -96,8 +108,6 @@ async def add_security_headers(request: Request, call_next):
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     return response
 
-
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 
 def seed_initial_products():
@@ -227,7 +237,7 @@ def seed_admin_user():
                 role="admin",
                 wholesale_status="approved",
                 email=admin_email,
-                hashed_password=pwd_context.hash(admin_password),
+                hashed_password=hash_password(admin_password),
                 full_name="Администратор Сандринтайм",
                 phone="+375 (29) 651-19-83",
             )
@@ -330,29 +340,12 @@ def get_products(
     return result
 
 
-def build_auth_response(user: models.User):
-    token = security.create_access_token(user_id=user.id, role=user.role)
-    return {
-        "access_token": token,
-        "token_type": "bearer",
-        "user": {
-            "id": user.id,
-            "role": user.role,
-            "wholesaleStatus": user.wholesale_status,
-            "email": user.email,
-            "name": user.company_name if user.role == "wholesale" else user.full_name,
-            "companyName": user.company_name,
-            "contactName": user.full_name,
-            "unp": user.unp,
-        }
-    }
-
 
 @app.post("/api/auth/login")
 @limiter.limit("5/minute")
 def login_user(request: Request, payload: schemas.LoginRequest, db: Session = Depends(get_db)):
     user = db.query(models.User).filter(models.User.email == payload.email).first()
-    if not user or not pwd_context.verify(payload.password, user.hashed_password):
+    if not user or not verify_password(payload.password, user.hashed_password):
         raise HTTPException(status_code=401, detail="Неверный email или пароль")
 
     return build_auth_response(user)
@@ -384,7 +377,7 @@ def register_user(
         role="retail",
         wholesale_status="pending" if is_wholesale_request else None,
         email=payload.email,
-        hashed_password=pwd_context.hash(payload.password),
+        hashed_password=hash_password(payload.password),
         full_name=payload.full_name.strip(),
         phone=payload.phone,
         unp=clean_unp,
@@ -742,45 +735,6 @@ def get_categories(db: Session = Depends(get_db)):
 
 #==========================================
 
-MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024  # 5 МБ
-
-
-MAX_IMAGE_SIZE_BYTES = 10 * 1024 * 1024  # 10 МБ на входной файл до сжатия
-MAX_IMAGE_DIMENSION = 1000  # Максимальная ширина/высота итогового PNG
-
-
-def is_valid_image_bytes(header: bytes) -> bool:
-    if header.startswith(b"\xff\xd8\xff"):  # JPEG
-        return True
-    if header.startswith(b"\x89PNG\r\n\x1a\n"):  # PNG
-        return True
-    if header.startswith(b"GIF87a") or header.startswith(b"GIF89a"):  # GIF
-        return True
-    if header.startswith(b"RIFF") and header[8:12] == b"WEBP":  # WEBP
-        return True
-    return False
-
-
-def process_image_to_optimized_png(raw_bytes: bytes) -> bytes:
-    try:
-        with Image.open(io.BytesIO(raw_bytes)) as img:
-            img = ImageOps.exif_transpose(img)
-
-            # Сохраняем альфа-канал (прозрачность) для PNG/WEBP/GIF или переводим в RGB
-            if img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info):
-                img = img.convert("RGBA")
-            elif img.mode != "RGB":
-                img = img.convert("RGB")
-
-            if img.width > MAX_IMAGE_DIMENSION or img.height > MAX_IMAGE_DIMENSION:
-                img.thumbnail((MAX_IMAGE_DIMENSION, MAX_IMAGE_DIMENSION), Image.Resampling.LANCZOS)
-
-            out_buffer = io.BytesIO()
-            img.save(out_buffer, format="PNG", optimize=True)
-            return out_buffer.getvalue()
-    except (UnidentifiedImageError, OSError):
-        raise HTTPException(status_code=400, detail="Файл повреждён или не является корректным изображением")
-
 
 @app.post("/api/admin/upload-image")
 async def admin_upload_product_image(
@@ -789,11 +743,11 @@ async def admin_upload_product_image(
     admin: models.User = Depends(security.get_current_admin_required)
 ):
     ext = os.path.splitext(file.filename or "")[1].lower()
-    if ext not in (".jpg", ".jpeg", ".png", ".webp", ".gif"):
+    if ext not in ALLOWED_IMAGE_EXTENSIONS:
         raise HTTPException(status_code=400, detail="Допустимы только изображения (JPG, PNG, WEBP, GIF)")
 
     content = await file.read()
-    if len(content) > MAX_IMAGE_SIZE_BYTES:
+    if len(content) > MAX_IMAGE_UPLOAD_BYTES:
         raise HTTPException(status_code=400, detail="Размер исходного изображения не должен превышать 10 МБ")
 
     if not is_valid_image_bytes(content[:16]):
@@ -1262,8 +1216,6 @@ def admin_delete_product(
     db.commit()
     return {"ok": True}
 
-def get_real_client_ip(request: Request) -> str:
-    return request.headers.get("X-Real-IP") or get_remote_address(request)
 
 @app.post("/api/admin/products/bulk-delete")
 def admin_bulk_delete_products(
@@ -1560,13 +1512,6 @@ def admin_delete_category(
 MAX_BACKUP_SIZE_BYTES = 500 * 1024 * 1024  # 500 МБ
 
 
-def _cleanup_temp_file(path: str):
-    try:
-        if path and os.path.exists(path):
-            os.remove(path)
-    except OSError:
-        pass
-
 
 @app.get("/api/admin/backup/export")
 def admin_export_backup(
@@ -1642,7 +1587,7 @@ def admin_export_backup(
                         rel_path = os.path.relpath(full_path, UPLOAD_DIR).replace("\\", "/")
                         zf.write(full_path, arcname=f"uploads/{rel_path}")
     except Exception:
-        _cleanup_temp_file(tmp_path)
+        cleanup_temp_file(tmp_path)
         raise
 
     date_stamp = datetime.now().strftime("%Y-%m-%d_%H-%M")
@@ -1655,7 +1600,7 @@ def admin_export_backup(
         headers={
             "Access-Control-Expose-Headers": "Content-Disposition",
         },
-        background=BackgroundTask(_cleanup_temp_file, tmp_path),
+        background=BackgroundTask(cleanup_temp_file, tmp_path),
     )
 
 
@@ -1858,7 +1803,7 @@ def reset_password(
     if not user:
         raise HTTPException(status_code=404, detail="Пользователь не найден")
 
-    user.hashed_password = pwd_context.hash(payload.new_password)
+    user.hashed_password = hash_password(payload.new_password)
     reset_entry.used = True
     db.commit()
 
