@@ -66,7 +66,6 @@ export async function saveWorkbookCrossPlatform(workbook, filename) {
 	setTimeout(() => URL.revokeObjectURL(url), 10_000)
 }
 
-
 const ORDER_STATUS_LABELS = {
 	processing: 'В обработке',
 	europost_pending: 'Уточняется доставка Европочтой',
@@ -253,21 +252,34 @@ export async function exportAdminOrderToExcel(order) {
 	await saveWorkbookCrossPlatform(wb, `Zayavka_${safeNum}_SandrinTime.xlsx`)
 }
 
-
 /**
  * Формирует Blob актуального оптового прайс-листа (.xlsx) по списку товаров
  */
 export function buildWholesalePriceBlob(products = []) {
-	const visibleProducts = products.filter((p) => !p.isHidden)
+	const visibleProducts = products.filter(p => !p.isHidden)
 
 	const rows = [
 		['АКТУАЛЬНЫЙ ОПТОВЫЙ ПРАЙС-ЛИСТ — ООО «Сандринтайм»', '', '', '', '', ''],
-		['Дата формирования:', new Date().toLocaleDateString('ru-RU'), '', 'Тел. оптового отдела:', '+375 (29) 651-19-83', ''],
+		[
+			'Дата формирования:',
+			new Date().toLocaleDateString('ru-RU'),
+			'',
+			'Тел. оптового отдела:',
+			'+375 (29) 651-19-83',
+			'',
+		],
 		[],
-		['Артикул', 'Категория', 'Наименование товара', 'Опт цена (BYN)', 'Мин. партия (шт.)', 'Остаток (шт.)'],
+		[
+			'Артикул',
+			'Категория',
+			'Наименование товара',
+			'Опт цена (BYN)',
+			'Мин. партия (шт.)',
+			'Остаток (шт.)',
+		],
 	]
 
-	visibleProducts.forEach((p) => {
+	visibleProducts.forEach(p => {
 		rows.push([
 			p.sku || '',
 			p.category || '',
@@ -301,7 +313,10 @@ export function buildWholesalePriceBlob(products = []) {
 				ws[ref].s = {
 					font: { bold: true, sz: 11, color: { rgb: 'FFFFFF' } },
 					fill: { fgColor: { rgb: '0F172A' } },
-					alignment: { horizontal: c === 2 ? 'left' : 'center', vertical: 'center' },
+					alignment: {
+						horizontal: c === 2 ? 'left' : 'center',
+						vertical: 'center',
+					},
 					border,
 				}
 			} else if (r > 3) {
@@ -310,7 +325,8 @@ export function buildWholesalePriceBlob(products = []) {
 					font: { sz: 10, color: { rgb: '0F172A' } },
 					fill: { fgColor: { rgb: isEven ? 'F8FAFC' : 'FFFFFF' } },
 					alignment: {
-						horizontal: c === 0 || c >= 4 ? 'center' : c === 3 ? 'right' : 'left',
+						horizontal:
+							c === 0 || c >= 4 ? 'center' : c === 3 ? 'right' : 'left',
 						vertical: 'center',
 					},
 					border,
@@ -336,4 +352,95 @@ export function buildWholesalePriceBlob(products = []) {
 		blob: workbookToBlob(wb),
 		filename: `SandrinTime_Opt_Price_${dateStr}.xlsx`,
 	}
+}
+
+
+
+/**
+ * Собирает смету по конкретному заказу (для юрлиц) и сохраняет её в .xlsx.
+ * Builds a workbook for a specific order (wholesale) and saves it to .xlsx.
+ *
+ * @param {Object} order — заказ из /api/orders
+ * @param {Object} user  — профиль пользователя (localUser)
+ */
+export async function exportAccountOrderToExcel(order, user) {
+	if (!user || user.role !== 'wholesale') return
+
+	const sheetRows = [
+		['Заявка №', order.number, '', 'Дата:', order.createdAt],
+		[],
+		['ПОСТАВЩИК:', 'ООО «Сандринтайм»', '', 'ПОКУПАТЕЛЬ:', user.name],
+		['УНП поставщика:', '690876665', '', 'УНП покупателя:', user.unp || '—'],
+		[
+			'Юридический адрес:',
+			'223053, Минский р-н, Боровлянский с/с, д. Боровая, д. 7, ком. 1',
+			'',
+			'Контактное лицо:',
+			order.recipient?.full_name || user.contactName || '—',
+		],
+		[
+			'Фактический адрес:',
+			'Минский р-н, пересечение Логойского тракта и МКАД, ТРЦ «Экспобел», пав. 218/219',
+			'',
+			'Телефон покупателя:',
+			order.recipient?.phone || '—',
+		],
+		['Телефоны:', '+375 (29) 651-19-83, +375 (29) 000-00-00', '', '', ''],
+		[],
+		[
+			'№',
+			'Артикул',
+			'Наименование товара',
+			'Кол-во (шт.)',
+			'Цена за шт. (BYN)',
+			'Сумма (BYN)',
+		],
+	]
+
+	order.items.forEach((item, index) => {
+		const qty = Number(item.quantity || 0)
+		const price = Number(item.unit_price || 0)
+		sheetRows.push([
+			index + 1,
+			item.sku || '',
+			item.name || '',
+			qty,
+			price,
+			Number((qty * price).toFixed(2)),
+		])
+	})
+
+	sheetRows.push([])
+	sheetRows.push([
+		'',
+		'',
+		'',
+		'',
+		'ИТОГО (BYN):',
+		Number(order.products_total_byn || 0),
+	])
+
+	const worksheet = XLSX.utils.aoa_to_sheet(sheetRows)
+
+	const colCount = 6
+	const colWidths = []
+	for (let c = 0; c < colCount; c++) {
+		let maxLen = 12
+		for (let r = 0; r < sheetRows.length; r++) {
+			const cellVal = sheetRows[r]?.[c]
+			if (cellVal !== undefined && cellVal !== null) {
+				maxLen = Math.max(maxLen, String(cellVal).length)
+			}
+		}
+		colWidths.push({ wch: maxLen + 4 })
+	}
+	worksheet['!cols'] = colWidths
+
+	const workbook = XLSX.utils.book_new()
+	XLSX.utils.book_append_sheet(workbook, worksheet, `Заявка ${order.number}`)
+
+	await saveWorkbookCrossPlatform(
+		workbook,
+		`Order_${order.number}_SandrinTime.xlsx`,
+	)
 }
