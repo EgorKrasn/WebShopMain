@@ -1,6 +1,7 @@
-const API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0'
-
+const API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000/api'
 const BACKEND_ORIGIN = API_URL.replace(/\/api\/?$/, '')
+
+const TOKEN_KEY = 'sandrintime_token'
 
 export function resolveImageUrl(url) {
 	if (!url) return ''
@@ -10,10 +11,33 @@ export function resolveImageUrl(url) {
 	return url
 }
 
+function getToken() {
+	return localStorage.getItem(TOKEN_KEY)
+}
 
+function handleApiError(response, data) {
+	if (response.status === 401 && getToken()) {
+		localStorage.removeItem(TOKEN_KEY)
+	}
+
+	if (response.status === 429) {
+		throw new Error(
+			'Слишком много запросов. Пожалуйста, подождите немного и попробуйте снова.',
+		)
+	}
+
+	let errorMessage = 'Ошибка при обращении к серверу'
+	if (typeof data?.detail === 'string') {
+		errorMessage = data.detail
+	} else if (Array.isArray(data?.detail) && data.detail[0]?.msg) {
+		// Pydantic v2 возвращает массив ошибок валидации / Pydantic v2 returns an array of validation errors
+		errorMessage = data.detail[0].msg.replace('Value error, ', '')
+	}
+	throw new Error(errorMessage)
+}
 
 async function request(endpoint, options = {}) {
-	const token = localStorage.getItem('sandrintime_token')
+	const token = getToken()
 
 	const headers = {
 		'Content-Type': 'application/json',
@@ -29,25 +53,24 @@ async function request(endpoint, options = {}) {
 	const data = await response.json().catch(() => ({}))
 
 	if (!response.ok) {
-		if (response.status === 401 && token) {
-			localStorage.removeItem('sandrintime_token')
-		}
-
-		if (response.status === 429) {
-			throw new Error(
-				'Слишком много запросов. Пожалуйста, подождите минуту и попробуйте снова.',
-			)
-		}
-
-		let errorMessage = 'Ошибка при обращении к серверу'
-		if (typeof data.detail === 'string') {
-			errorMessage = data.detail
-		} else if (Array.isArray(data.detail) && data.detail[0]?.msg) {
-			errorMessage = data.detail[0].msg.replace('Value error, ', '')
-		}
-		throw new Error(errorMessage)
+		handleApiError(response, data)
 	}
 
+	return data
+}
+
+async function requestFormData(endpoint, formData) {
+	const token = getToken()
+	const response = await fetch(`${API_URL}${endpoint}`, {
+		method: 'POST',
+		headers: token ? { Authorization: `Bearer ${token}` } : {},
+		body: formData,
+	})
+
+	const data = await response.json().catch(() => ({}))
+	if (!response.ok) {
+		handleApiError(response, data)
+	}
 	return data
 }
 
@@ -79,7 +102,6 @@ export const api = {
 			body: JSON.stringify(payload),
 		})
 	},
-
 	createOrder(payload) {
 		return request('/orders', {
 			method: 'POST',
@@ -95,7 +117,6 @@ export const api = {
 	getMe() {
 		return request('/auth/me')
 	},
-
 	getOrders() {
 		return request('/orders')
 	},
@@ -109,7 +130,7 @@ export const api = {
 		const formData = new FormData()
 		formData.append('file', blob, filename)
 
-		const token = localStorage.getItem('sandrintime_token')
+		const token = getToken()
 		const params = new URLSearchParams({ doc_type: docType })
 		const response = await fetch(
 			`${API_URL}/email/send-excel?${params.toString()}`,
@@ -122,12 +143,7 @@ export const api = {
 
 		const data = await response.json().catch(() => ({}))
 		if (!response.ok) {
-			if (response.status === 429) {
-				throw new Error(
-					'Слишком много отправок. Подождите несколько минут и попробуйте снова.',
-				)
-			}
-			throw new Error(data.detail || 'Не удалось отправить файл на Email')
+			handleApiError(response, data)
 		}
 		return data
 	},
@@ -157,19 +173,8 @@ export const api = {
 			formData.append('file', priceBlob, priceFilename)
 		}
 
-		const token = localStorage.getItem('sandrintime_token')
-		const response = await fetch(`${API_URL}/admin/wholesale/newsletter`, {
-			method: 'POST',
-			headers: token ? { Authorization: `Bearer ${token}` } : {},
-			body: formData,
-		})
-		const data = await response.json().catch(() => ({}))
-		if (!response.ok) {
-			throw new Error(data.detail || 'Не удалось запустить Email-рассылку')
-		}
-		return data
+		return requestFormData('/admin/wholesale/newsletter', formData)
 	},
-
 	adminGetOrders(statusFilter = 'active', limit = 20, offset = 0) {
 		const params = new URLSearchParams({
 			status_filter: statusFilter,
@@ -183,7 +188,6 @@ export const api = {
 			method: 'DELETE',
 		})
 	},
-
 	adminUpdateOrder(orderId, payload) {
 		return request(`/admin/orders/${orderId}`, {
 			method: 'PATCH',
@@ -208,7 +212,6 @@ export const api = {
 			body: JSON.stringify({ isHidden }),
 		})
 	},
-
 	adminDeleteProduct(productId) {
 		return request(`/admin/products/${productId}`, {
 			method: 'DELETE',
@@ -220,7 +223,6 @@ export const api = {
 			body: JSON.stringify({ ids }),
 		})
 	},
-
 	adminBulkUpdateProducts(payload) {
 		return request('/admin/products/bulk-update', {
 			method: 'POST',
@@ -233,21 +235,10 @@ export const api = {
 			body: JSON.stringify(payload),
 		})
 	},
-
 	async adminUploadImage(file) {
 		const formData = new FormData()
 		formData.append('file', file)
-		const token = localStorage.getItem('sandrintime_token')
-		const response = await fetch(`${API_URL}/admin/upload-image`, {
-			method: 'POST',
-			headers: token ? { Authorization: `Bearer ${token}` } : {},
-			body: formData,
-		})
-		const data = await response.json().catch(() => ({}))
-		if (!response.ok) {
-			throw new Error(data.detail || 'Ошибка загрузки изображения')
-		}
-		return data
+		return requestFormData('/admin/upload-image', formData)
 	},
 	adminCreateCategory(payload) {
 		return request('/admin/categories', {
@@ -267,7 +258,7 @@ export const api = {
 		})
 	},
 	async adminExportBackup() {
-		const token = localStorage.getItem('sandrintime_token')
+		const token = getToken()
 		const response = await fetch(`${API_URL}/admin/backup/export`, {
 			method: 'GET',
 			headers: token ? { Authorization: `Bearer ${token}` } : {},
@@ -275,7 +266,7 @@ export const api = {
 
 		if (!response.ok) {
 			const data = await response.json().catch(() => ({}))
-			throw new Error(data.detail || 'Не удалось сформировать резервную копию')
+			handleApiError(response, data)
 		}
 
 		const blob = await response.blob()
@@ -297,17 +288,7 @@ export const api = {
 	async adminImportBackup(file) {
 		const formData = new FormData()
 		formData.append('file', file)
-		const token = localStorage.getItem('sandrintime_token')
-		const response = await fetch(`${API_URL}/admin/backup/import`, {
-			method: 'POST',
-			headers: token ? { Authorization: `Bearer ${token}` } : {},
-			body: formData,
-		})
-		const data = await response.json().catch(() => ({}))
-		if (!response.ok) {
-			throw new Error(data.detail || 'Ошибка восстановления из резервной копии')
-		}
-		return data
+		return requestFormData('/admin/backup/import', formData)
 	},
 	adminTestTelegram() {
 		return request('/admin/telegram/test', {
