@@ -155,8 +155,13 @@ class ProductUpsertSchema(BaseModel):
     """
     Создание/обновление товара (все поля опциональны для PUT).
     Create/update product (all fields optional for PUT).
+
+    extra="ignore" — фронт может отправлять лишние поля (id, variants),
+    лишние игнорируются, поведение сохраняется с прежним `payload: dict`.
+    extra="ignore" — frontend may send extra fields (id, variants),
+    they are ignored, preserving the legacy payload: dict behavior.
     """
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="ignore")
 
     sku: Optional[str] = Field(None, max_length=50)
     groupId: Optional[str] = Field(None, max_length=100)
@@ -178,6 +183,24 @@ class ProductUpsertSchema(BaseModel):
     stock: Optional[int] = Field(None, ge=0, le=1000000)
     isHidden: Optional[bool] = None
 
+    # Пустые строки для цен → None (совместимость с прежним payload: dict)
+    # Empty strings for prices → None (legacy payload: dict compatibility)
+    @field_validator("retailPrice", "wholesalePrice", mode="before")
+    @classmethod
+    def _empty_price_to_none(cls, v):
+        if v is None or v == "":
+            return None
+        return v
+
+    # Для old* — 0 / "0" / "" тоже трактуются как отсутствие скидки
+    # For old* — 0 / "0" / "" also treated as "no promo"
+    @field_validator("oldRetailPrice", "oldWholesalePrice", mode="before")
+    @classmethod
+    def _old_price_to_none(cls, v):
+        if v is None or v == "" or v == 0 or v == "0":
+            return None
+        return v
+
 
 class BulkDeleteSchema(BaseModel):
     """Массовое удаление товаров / Bulk delete products."""
@@ -186,12 +209,24 @@ class BulkDeleteSchema(BaseModel):
 
 
 class BulkUpdateItemSchema(BaseModel):
-    """Строка массового обновления / Bulk update row."""
+    """
+    Строка массового обновления / Bulk update row.
+    stockValue принимается как float, приведение к int — в роутере
+    (как в прежнем `int(float(stockValue))`).
+    stockValue is accepted as float; int-cast happens in the router (as in legacy int(float(...))).
+    """
     model_config = ConfigDict(extra="forbid")
     sku: str = Field(..., min_length=1, max_length=50)
     retailPrice: Optional[float] = Field(None, ge=0)
     wholesalePrice: Optional[float] = Field(None, ge=0)
-    stockValue: Optional[int] = None
+    stockValue: Optional[float] = None
+
+    @field_validator("retailPrice", "wholesalePrice", "stockValue", mode="before")
+    @classmethod
+    def _empty_to_none(cls, v):
+        if v is None or v == "":
+            return None
+        return v
 
 
 class BulkUpdateSchema(BaseModel):
@@ -202,11 +237,15 @@ class BulkUpdateSchema(BaseModel):
 
 
 class BulkCreateItemSchema(BaseModel):
-    """Строка массового создания товара / Bulk create row."""
+    """
+    Строка массового создания товара / Bulk create row.
+    Пустые sku/name/category не валят весь батч, а попадают в skipped (как раньше).
+    Empty sku/name/category do not fail the whole batch — routed to `skipped` (as before).
+    """
     model_config = ConfigDict(extra="forbid")
-    sku: str = Field(..., min_length=1, max_length=50)
-    name: str = Field(..., min_length=1, max_length=250)
-    category: str = Field(..., min_length=1, max_length=150)
+    sku: str = Field("", max_length=50)
+    name: str = Field("", max_length=250)
+    category: str = Field("", max_length=150)
     subcategory: Optional[str] = Field(None, max_length=150)
     groupId: Optional[str] = Field(None, max_length=100)
     colorName: Optional[str] = Field(None, max_length=100)
@@ -217,9 +256,23 @@ class BulkCreateItemSchema(BaseModel):
     oldRetailPrice: Optional[float] = None
     oldWholesalePrice: Optional[float] = None
     promoLabel: Optional[str] = Field(None, max_length=100)
-    minWholesaleQty: Optional[int] = Field(None, ge=1, le=100000)
-    stock: Optional[int] = Field(None, ge=0, le=1000000)
+    minWholesaleQty: Optional[float] = Field(None, ge=1, le=100000)
+    stock: Optional[float] = Field(None, ge=0, le=1000000)
     isHidden: Optional[bool] = None
+
+    @field_validator("retailPrice", "wholesalePrice", "minWholesaleQty", "stock", mode="before")
+    @classmethod
+    def _empty_number_to_none(cls, v):
+        if v is None or v == "":
+            return None
+        return v
+
+    @field_validator("oldRetailPrice", "oldWholesalePrice", mode="before")
+    @classmethod
+    def _old_price_to_none(cls, v):
+        if v is None or v == "" or v == 0 or v == "0":
+            return None
+        return v
 
 
 class BulkCreateSchema(BaseModel):
@@ -229,8 +282,12 @@ class BulkCreateSchema(BaseModel):
 
 
 class CategoryUpsertSchema(BaseModel):
-    """Создание/обновление категории / Category upsert."""
-    model_config = ConfigDict(extra="forbid")
+    """
+    Создание/обновление категории / Category upsert.
+    extra="ignore" — фронт может прислать id и другие служебные поля.
+    extra="ignore" — frontend may send id and other service fields.
+    """
+    model_config = ConfigDict(extra="ignore")
     name: Optional[str] = Field(None, max_length=150)
     icon: Optional[str] = Field(None, max_length=50)
     subcategories: Optional[List[str]] = None
