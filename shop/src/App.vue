@@ -2,9 +2,10 @@
 import { watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ref, computed, onMounted, defineAsyncComponent } from 'vue'
-import { api, resolveImageUrl } from './services/api.js'
+import { api } from './services/api.js'
 import { useAuth } from './composables/useAuth.js'
 import { useCart } from './composables/useCart.js'
+import { useSeoMeta } from './composables/useSeoMeta.js'
 
 import Navbar from './components/Navbar.vue'
 import ProductCatalog from './components/ProductCatalog.vue'
@@ -15,9 +16,9 @@ import AccountModal from './components/AccountModal.vue'
 import Footer from './components/Footer.vue'
 import HomeView from './views/HomeView.vue'
 import CategorySidebar from './components/CategorySidebar.vue'
-import { ArrowLeft, Settings, CheckCircle2 } from 'lucide-vue-next'
-import { useBackdropClose } from './composables/useBackdropClose.js'
+import { ArrowLeft, Settings } from 'lucide-vue-next'
 import MobileBottomNav from './components/MobileBottomNav.vue'
+import OrderSuccessModal from './components/OrderSuccessModal.vue'
 
 import AboutView from './views/AboutView.vue'
 import CooperationView from './views/CooperationView.vue'
@@ -68,7 +69,6 @@ const {
 const route = useRoute()
 const router = useRouter()
 
-const successBackdrop = useBackdropClose(() => { orderSuccessInfo.value = null })
 
 const searchQuery = ref('')
 const selectedCategory = ref('')
@@ -207,65 +207,9 @@ watch(
   { immediate: true }
 )
 
-const setMetaTag = (attrName, attrValue, content) => {
-  if (!content) return
-  let tag = document.querySelector(`meta[${attrName}="${attrValue}"]`)
-  if (!tag) {
-    tag = document.createElement('meta')
-    tag.setAttribute(attrName, attrValue)
-    document.head.appendChild(tag)
-  }
-  tag.setAttribute('content', content)
-}
-
-watch(
-  [selectedProduct, () => route.name],
-  ([prod, currentRouteName]) => {
-    const pageUrl = window.location.href
-
-    if (prod) {
-      const priceText = `${Number(prod.retailPrice || 0).toFixed(2).replace('.', ',')} BYN`
-      const title = `${prod.name} (Арт. ${prod.sku}) — ${priceText} | СандринТайм`
-      const desc =
-        prod.description ||
-        `${prod.name}. ${prod.specs || ''}. Официальная гарантия, доставка по Беларуси и самовывоз в Минске.`
-      const imgUrl = prod.image
-        ? new URL(resolveImageUrl(prod.image), window.location.origin).href
-        : ''
-
-      document.title = title
-      setMetaTag('name', 'description', desc)
-      setMetaTag('property', 'og:type', 'product')
-      setMetaTag('property', 'og:title', title)
-      setMetaTag('property', 'og:description', desc)
-      setMetaTag('property', 'og:url', pageUrl)
-      if (imgUrl) {
-        setMetaTag('property', 'og:image', imgUrl)
-      }
-      return
-    }
-
-    const titlesByRoute = {
-      catalog: 'Каталог часов и интерьерной электроники — СандринТайм',
-      about: 'О компании ООО «Сандринтайм» — СандринТайм',
-      cooperation: 'Условия сотрудничества для оптовых и розничных клиентов — СандринТайм'
-    }
-    const defaultTitle =
-      titlesByRoute[currentRouteName] ||
-      'СандринТайм — интернет-магазин часов и интерьерной электроники в Беларуси'
-
-    const defaultDesc =
-      'Наручные, настенные и настольные часы, будильники, метеостанции и интерьерная электроника. Розница и оптовые поставки по всей Беларуси.'
-
-    document.title = defaultTitle
-    setMetaTag('name', 'description', defaultDesc)
-    setMetaTag('property', 'og:type', 'website')
-    setMetaTag('property', 'og:title', defaultTitle)
-    setMetaTag('property', 'og:description', defaultDesc)
-    setMetaTag('property', 'og:url', pageUrl)
-  },
-  { immediate: true }
-)
+// Динамические SEO/OG-метатеги (карточка товара + заголовки по маршрутам)
+// Dynamic SEO/OG meta tags (product card + per-route titles)
+useSeoMeta(selectedProduct)
 
 const loadProducts = async () => {
   try {
@@ -530,28 +474,11 @@ watch(searchQuery, (newVal) => {
     />
 
 
-        <!-- Всплывающее окно об успешной отправке заявки -->
-    <Transition name="fade">
-      <div
-        v-if="orderSuccessInfo"
-        class="success-backdrop"
-        @mousedown.self="successBackdrop.onBackdropMouseDown"
-        @mouseup.self="successBackdrop.onBackdropMouseUp"
-      >
-        <div class="success-modal" role="dialog" aria-modal="true">
-          <div class="success-icon">
-            <CheckCircle2 :size="48" color="#16a34a" :stroke-width="2" />
-          </div>
-
-          <h3 class="success-title">{{ orderSuccessInfo.title }}</h3>
-          <p class="success-main-msg">{{ orderSuccessInfo.message }}</p>
-          <p class="success-sub-msg">{{ orderSuccessInfo.subtext }}</p>
-          <button type="button" class="btn-success-ok" @click="orderSuccessInfo = null">
-            Понятно
-          </button>
-        </div>
-      </div>
-    </Transition>
+    <!-- Всплывающее окно об успешной отправке заявки -->
+    <OrderSuccessModal
+      :info="orderSuccessInfo"
+      @close="orderSuccessInfo = null"
+    />
   </div>
 </template>
 
@@ -599,74 +526,6 @@ body {
    padding-top: 28px;
 }
 
-/* Всплывающее окно после отправки заявки */
-.success-backdrop {
-  position: fixed;
-  inset: 0;
-  background-color: rgba(15, 23, 42, 0.65);
-  backdrop-filter: blur(4px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  z-index: 400;
-}
-
-.success-modal {
-  width: 100%;
-  max-width: 420px;
-  background-color: #ffffff;
-  border-radius: 20px;
-  padding: 28px 24px 24px;
-  text-align: center;
-  box-shadow: 0 24px 50px rgba(15, 23, 42, 0.35);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-}
-
-.success-icon {
-  font-size: 46px;
-  margin-bottom: 4px;
-}
-
-.success-title {
-  font-size: 20px;
-  font-weight: 800;
-  color: #0f172a;
-}
-
-.success-main-msg {
-  font-size: 15px;
-  font-weight: 700;
-  color: #0284c7;
-  line-height: 1.4;
-}
-
-.success-sub-msg {
-  font-size: 13px;
-  color: #475569;
-  line-height: 1.45;
-}
-
-.btn-success-ok {
-  margin-top: 8px;
-  height: 44px;
-  width: 100%;
-  border: none;
-  border-radius: 12px;
-  background-color: #A3D2F9;
-  color: #0f172a;
-  font-size: 15px;
-  font-weight: 800;
-  cursor: pointer;
-  transition: background-color 0.2s ease;
-}
-
-.btn-success-ok:hover {
-  background-color: #7cc0f8;
-}
 
 .main-content {
   flex: 1;

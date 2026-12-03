@@ -1,14 +1,11 @@
 <script setup>
 import { ref, reactive, computed, watch } from 'vue'
-import { api, resolveImageUrl } from '../services/api.js'
-import * as XLSX from 'xlsx'
 import {
   ArrowLeft,
   X,
   Building2,
   Package,
   Watch,
-  Trash2,
   AlertTriangle,
   FileSpreadsheet,
   ArrowRight,
@@ -19,7 +16,12 @@ import {
   Loader2
 } from 'lucide-vue-next'
 import ConsentCheckbox from './ConsentCheckbox.vue'
-import { saveWorkbookCrossPlatform, workbookToBlob  } from '../utils/excelExport.js'
+import CartItemRow from './cart/CartItemRow.vue'
+import EuropostWarningModal from './cart/EuropostWarningModal.vue'
+import { useCartTotals } from '../composables/useCartTotals.js'
+import { useWholesaleMin } from '../composables/useWholesaleMin.js'
+import { useCartSmeta } from '../composables/useCartSmeta.js'
+import { formatPrice } from '../utils/format.js'
 
 
 
@@ -67,23 +69,28 @@ const formError = ref('')
 
 const isWholesale = computed(() => props.userRole === 'wholesale')
 // Для юрлиц выбор Европочты отключаем — доставка обсуждается с менеджером
-const isEuropost = computed(() => !isWholesale.value && orderForm.deliveryMethod === 'europost')
-const getMinWholesaleQty = (item) => Number(item.minWholesaleQty || 1)
+// For wholesale users Europost is disabled — delivery agreed with manager
+const isEuropost = computed(
+  () => !isWholesale.value && orderForm.deliveryMethod === 'europost',
+)
 
-const getMissingWholesaleQty = (item) => {
-  if (!isWholesale.value) return 0
-  const minQty = getMinWholesaleQty(item)
-  return item.quantity < minQty ? minQty - item.quantity : 0
-}
+// === Расчёты корзины / Cart totals ===
+const itemsRef = computed(() => props.items)
+const {
+  getUnitPrice,
+  totalCount,
+  retailTotal,
+  productsTotal,
+  wholesaleSavings,
+  grandTotal,
+} = useCartTotals(itemsRef, isWholesale)
 
-const hasUnmetWholesaleMin = computed(() => {
-  if (!isWholesale.value) return false
-  return props.items.some((item) => getMissingWholesaleQty(item) > 0)
-})
-
-const fillToWholesaleMin = (item) => {
-  emit('set-qty', { id: item.id, quantity: getMinWholesaleQty(item) })
-}
+// === Минимальные партии / Min wholesale quantities ===
+const {
+  getMinWholesaleQty,
+  getMissingWholesaleQty,
+  hasUnmetWholesaleMin,
+} = useWholesaleMin(itemsRef, isWholesale)
 
 
 const syncUserData = () => {
@@ -108,37 +115,6 @@ watch(
     }
   }
 )
-
-const getUnitPrice = (item) => {
-  return isWholesale.value ? item.wholesalePrice : item.retailPrice
-}
-
-const totalCount = computed(() => {
-  return props.items.reduce((sum, item) => sum + item.quantity, 0)
-})
-
-const retailTotal = computed(() => {
-  return props.items.reduce((sum, item) => sum + item.retailPrice * item.quantity, 0)
-})
-
-const productsTotal = computed(() => {
-  return props.items.reduce((sum, item) => sum + getUnitPrice(item) * item.quantity, 0)
-})
-
-const wholesaleSavings = computed(() => {
-  return isWholesale.value ? retailTotal.value - productsTotal.value : 0
-})
-
-
-const deliveryCost = computed(() => 0)
-
-const grandTotal = computed(() => {
-  return productsTotal.value + deliveryCost.value
-})
-
-const formatPrice = (value) => {
-  return Number(value).toFixed(2).replace('.', ',')
-}
 
 const goToCheckout = () => {
   if (hasUnmetWholesaleMin.value) return
@@ -247,106 +223,23 @@ const confirmFinalOrder = () => {
   emit('checkout', submittedPayload)
 }
 
-function addToCart(product, variant) {
-  const cartKey = variant ? `${product.id}_${variant.id}` : `${product.id}`;
-  // Сохраняйте в объект корзины fields: variant_id, color_name, sku и image выбранного варианта.
-}
 
+// Excel-смета для оптовиков (сборка, скачивание, отправка на email)
+// Wholesale Excel estimate (build, download, email)
+const currentUserRef = computed(() => props.currentUser)
+const {
+  emailState: smetaEmailState,
+  emailMessage: smetaEmailMessage,
+  exportToExcel: exportCartToExcel,
+  emailToUser: emailCartSmetaToUser,
+} = useCartSmeta({
+  items: itemsRef,
+  isWholesale,
+  currentUser: currentUserRef,
+  productsTotal,
+  getUnitPrice,
+})
 
-const buildCartSmetaWorkbook = () => {
-  if (!isWholesale.value || props.items.length === 0) return null
-
-  const today = new Date().toLocaleDateString('ru-RU')
-
-  const sheetRows = [
-    ['ПРЕДВАРИТЕЛЬНАЯ СМЕТА ЗАКАЗА', '', '', 'Дата:', today],
-    [],
-    ['ПОСТАВЩИК:', 'ООО «Сандринтайм»', '', 'ПОКУПАТЕЛЬ:', props.currentUser?.name || '—'],
-    ['УНП поставщика:', '690876665', '', 'УНП покупателя:', props.currentUser?.unp || '—'],
-    ['Юридический адрес:', '223053, Минский р-н, Боровлянский с/с, д. Боровая, д. 7, ком. 1', '', 'Контактное лицо:', props.currentUser?.contactName || '—'],
-    ['Фактический адрес:', 'Минский р-н, пересечение Логойского тракта и МКАД, ТРЦ «Экспобел», пав. 218/219', '', 'Email:', props.currentUser?.email || '—'],
-    ['Телефоны:', '+375 (29) 651-19-83, +375 (29) 000-00-00', '', '', ''],
-    [],
-    ['№', 'Артикул', 'Наименование товара', 'Кол-во (шт.)', 'Оптовая цена (BYN)', 'Сумма (BYN)']
-  ]
-
-  props.items.forEach((item, index) => {
-    const qty = Number(item.quantity || 0)
-    const price = Number(getUnitPrice(item) || 0)
-    sheetRows.push([
-      index + 1,
-      item.sku || '',
-      item.name || '',
-      qty,
-      price,
-      Number((qty * price).toFixed(2))
-    ])
-  })
-
-  sheetRows.push([])
-  sheetRows.push(['', '', '', '', 'ИТОГО ПО СМЕТЕ (BYN):', Number(productsTotal.value.toFixed(2))])
-
-  const worksheet = XLSX.utils.aoa_to_sheet(sheetRows)
-
-  const colCount = 6
-  const colWidths = []
-  for (let c = 0; c < colCount; c++) {
-    let maxLen = 12
-    for (let r = 0; r < sheetRows.length; r++) {
-      const cellVal = sheetRows[r]?.[c]
-      if (cellVal !== undefined && cellVal !== null) {
-        maxLen = Math.max(maxLen, String(cellVal).length)
-      }
-    }
-    colWidths.push({ wch: maxLen + 4 })
-  }
-  worksheet['!cols'] = colWidths
-
-  const workbook = XLSX.utils.book_new()
-  XLSX.utils.book_append_sheet(workbook, worksheet, 'Смета заказа')
-  return workbook
-}
-
-const exportCartToExcel = async () => {
-  const workbook = buildCartSmetaWorkbook()
-  if (!workbook) return
-
-  const fileDate = new Date().toISOString().slice(0, 10)
-  await saveWorkbookCrossPlatform(workbook, `Smeta_SandrinTime_${fileDate}.xlsx`)
-}
-
-const smetaEmailState = ref('idle') // 'idle' | 'sending' | 'sent' | 'error'
-const smetaEmailMessage = ref('')
-
-const emailCartSmetaToUser = async () => {
-  if (smetaEmailState.value === 'sending') return
-  const workbook = buildCartSmetaWorkbook()
-  if (!workbook) return
-
-  const fileDate = new Date().toISOString().slice(0, 10)
-  const filename = `Smeta_SandrinTime_${fileDate}.xlsx`
-  const blob = workbookToBlob(workbook)
-
-  smetaEmailState.value = 'sending'
-  smetaEmailMessage.value = ''
-
-  try {
-    const res = await api.sendExcelToEmail(blob, filename, 'smeta')
-    smetaEmailState.value = 'sent'
-    smetaEmailMessage.value = `Смета отправлена на ${res.email}`
-    setTimeout(() => {
-      smetaEmailState.value = 'idle'
-      smetaEmailMessage.value = ''
-    }, 5000)
-  } catch (err) {
-    smetaEmailState.value = 'error'
-    smetaEmailMessage.value = err.message
-    setTimeout(() => {
-      smetaEmailState.value = 'idle'
-      smetaEmailMessage.value = ''
-    }, 5000)
-  }
-}
 
 </script>
 
@@ -407,44 +300,20 @@ const emailCartSmetaToUser = async () => {
       <div v-else-if="step === 'cart'" class="checkout-wrapper">
         <div class="cart-body">
           <ul class="cart-list">
-            <li v-for="item in items" :key="item.id" class="cart-item">
-              <div class="item-thumb">
-                <img v-if="item.image" :src="resolveImageUrl(item.image)" :alt="item.name" class="item-thumb-img" />
-                <span v-else><Watch :size="24" color="#0f172a" /></span>
-
-              </div>
-              <div class="item-details">
-                <div class="item-top">
-                  <div>
-                    <span class="item-sku">Арт. {{ item.sku }}</span>
-                    <h4 class="item-name">{{ item.name }}</h4>
-                  </div>
-                  <button type="button" class="item-remove" @click="emit('remove-item', item.id)" aria-label="Удалить">
-                    <Trash2 :size="16" />
-                  </button>
-
-                </div>
-                <div class="item-bottom">
-                  <div v-if="getMissingWholesaleQty(item) > 0" class="wholesale-min-alert">
-                    <span>Для опта добавьте ещё <strong>{{ getMissingWholesaleQty(item) }} шт.</strong></span>
-                    <button type="button" class="btn-fill-min" @click="fillToWholesaleMin(item)">
-                      Добить до {{ getMinWholesaleQty(item) }} шт.
-                    </button>
-                  </div>
-
-                  <div class="qty-control">
-                    <button type="button" class="qty-btn" @click="emit('update-qty', { id: item.id, delta: -1 })">−</button>
-                    <span class="qty-value">{{ item.quantity }}</span>
-                    <button type="button" class="qty-btn" @click="emit('update-qty', { id: item.id, delta: 1 })">+</button>
-                  </div>
-                  <div class="item-price-block">
-                    <span v-if="isWholesale" class="item-old-price">{{ formatPrice(item.retailPrice * item.quantity) }} BYN</span>
-                    <span class="item-current-price">{{ formatPrice(getUnitPrice(item) * item.quantity) }} BYN</span>
-                    <span class="item-unit-note">{{ formatPrice(getUnitPrice(item)) }} BYN / шт.</span>
-                  </div>
-                </div>
-              </div>
-            </li>
+            <CartItemRow
+              v-for="item in items"
+              :key="item.id"
+              :item="item"
+              :is-wholesale="isWholesale"
+              :unit-price="getUnitPrice(item)"
+              :line-total="getUnitPrice(item) * item.quantity"
+              :retail-line-total="item.retailPrice * item.quantity"
+              :missing-qty="getMissingWholesaleQty(item)"
+              :min-qty="getMinWholesaleQty(item)"
+              @remove="emit('remove-item', $event)"
+              @update-qty="emit('update-qty', $event)"
+              @set-qty="emit('set-qty', $event)"
+            />
           </ul>
         </div>
         <div class="cart-footer">
@@ -630,28 +499,13 @@ const emailCartSmetaToUser = async () => {
       </form>
 
 
-      <div v-if="isWarningModalOpen" class="warning-overlay">
-        <div class="warning-dialog">
-          <div class="warning-badge"><Package :size="14" style="vertical-align: -2px; margin-right: 4px;" /> Условия оплаты Европочтой</div>
-          <h3 class="warning-title">Подтверждение способа оплаты</h3>
-          <p class="warning-body">
-            Обратите внимание: <strong>оплата заказа осуществляется через Европочту</strong> при получении посылки в выбранном отделении.
-          </p>
-          <ul class="warning-checklist">
-            <li><strong>Получатель:</strong> {{ orderForm.fullName }}</li>
-            <li><strong>SMS-уведомления на:</strong> {{ orderForm.phone }}</li>
-            <li><strong>Отделение:</strong> г. {{ orderForm.city }}, {{ orderForm.europostOffice }}</li>
-            <li><strong>Сумма товаров:</strong> {{ formatPrice(productsTotal) }} BYN (+ доставка)</li>
-          </ul>
-          <p class="warning-passport-note">
-            Для получения посылки на Европочте обязательно предъявление паспорта (или иного документа, удостоверяющего личность).
-          </p>
-          <div class="warning-actions">
-            <button type="button" class="btn-warn-cancel" @click="isWarningModalOpen = false">Проверить данные</button>
-            <button type="button" class="btn-warn-confirm" @click="confirmFinalOrder">Понятно, подтвердить</button>
-          </div>
-        </div>
-      </div>
+      <EuropostWarningModal
+        v-if="isWarningModalOpen"
+        :order-form="orderForm"
+        :products-total="productsTotal"
+        @cancel="isWarningModalOpen = false"
+        @confirm="confirmFinalOrder"
+      />
     </aside>
   </Transition>
 </template>
@@ -815,136 +669,14 @@ const emailCartSmetaToUser = async () => {
   gap: 12px;
 }
 
-.cart-item {
-  display: flex;
-  gap: 12px;
-  padding: 12px;
-  border-radius: 14px;
-  background-color: #f8fafc;
-  border: 1px solid #e2e8f0;
-}
 
-.item-thumb {
-  width: 60px;
-  height: 60px;
-  border-radius: 12px;
-  background: linear-gradient(135deg, #A3D2F9 0%, #D4EAFC 100%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 26px;
-  flex-shrink: 0;
-  overflow: hidden;
-}
 
-.item-thumb-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
 
-.item-details {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
 
-.item-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 8px;
-}
 
-.item-sku {
-  display: block;
-  font-size: 11px;
-  color: #64748b;
-}
 
-.item-name {
-  font-size: 14px;
-  font-weight: 700;
-  color: #0f172a;
-  line-height: 1.3;
-}
 
-.item-remove {
-  background: transparent;
-  border: none;
-  color: #94a3b8;
-  cursor: pointer;
-  font-size: 15px;
-  padding: 2px 4px;
-}
 
-.item-remove:hover {
-  color: #ef4444;
-}
-
-.item-bottom {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.qty-control {
-  display: inline-flex;
-  align-items: center;
-  background-color: #ffffff;
-  border: 1px solid #cbd5e1;
-  border-radius: 10px;
-  overflow: hidden;
-}
-
-.qty-btn {
-  width: 30px;
-  height: 30px;
-  border: none;
-  background: transparent;
-  font-size: 16px;
-  font-weight: 700;
-  color: #0f172a;
-  cursor: pointer;
-}
-
-.qty-btn:hover {
-  background-color: #A3D2F9;
-}
-
-.qty-value {
-  min-width: 28px;
-  text-align: center;
-  font-size: 14px;
-  font-weight: 700;
-}
-
-.item-price-block {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-}
-
-.item-old-price {
-  font-size: 11px;
-  color: #94a3b8;
-  text-decoration: line-through;
-}
-
-.item-current-price {
-  font-size: 15px;
-  font-weight: 800;
-  color: #0f172a;
-}
-
-.item-unit-note {
-  font-size: 11px;
-  color: #64748b;
-}
 
 .checkout-wrapper {
   flex: 1;
@@ -1161,105 +893,6 @@ const emailCartSmetaToUser = async () => {
   transform: scale(0.99);
 }
 
-/* Всплывающее предупредительное окно подтверждения */
-.warning-overlay {
-  position: absolute;
-  inset: 0;
-  background-color: rgba(15, 23, 42, 0.78);
-  backdrop-filter: blur(3px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 18px;
-  z-index: 350;
-}
-
-.warning-dialog {
-  width: 100%;
-  background-color: #ffffff;
-  border-radius: 18px;
-  padding: 20px;
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.warning-badge {
-  align-self: flex-start;
-  background-color: #fef3c7;
-  color: #92400e;
-  font-size: 12px;
-  font-weight: 700;
-  padding: 4px 10px;
-  border-radius: 8px;
-}
-
-.warning-title {
-  font-size: 18px;
-  font-weight: 800;
-  color: #0f172a;
-}
-
-.warning-body {
-  font-size: 14px;
-  color: #334155;
-  line-height: 1.45;
-}
-
-.warning-checklist {
-  list-style: none;
-  background-color: #f8fafc;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  padding: 10px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 13px;
-  color: #0f172a;
-}
-
-.warning-passport-note {
-  font-size: 12px;
-  color: #b45309;
-  font-weight: 600;
-  line-height: 1.35;
-}
-
-.warning-actions {
-  display: grid;
-  grid-template-columns: 1fr 1.3fr;
-  gap: 8px;
-  margin-top: 4px;
-}
-
-.btn-warn-cancel {
-  height: 42px;
-  border-radius: 10px;
-  border: 1px solid #cbd5e1;
-  background-color: #f8fafc;
-  color: #334155;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.btn-warn-confirm {
-  height: 42px;
-  border-radius: 10px;
-  border: none;
-  background-color: #A3D2F9;
-  color: #0f172a;
-  font-size: 13px;
-  font-weight: 800;
-  cursor: pointer;
-}
-
-.btn-warn-confirm:hover {
-  background-color: #7cc0f8;
-}
-
 .fade-enter-active,
 .fade-leave-active {
   transition: opacity 0.25s ease;
@@ -1321,17 +954,6 @@ const emailCartSmetaToUser = async () => {
   color: #78350f;
 }
 
-.btn-fill-min {
-  height: 28px;
-  padding: 0 10px;
-  border-radius: 8px;
-  border: none;
-  background-color: #0f172a;
-  color: #A3D2F9;
-  font-size: 11px;
-  font-weight: 700;
-  cursor: pointer;
-}
 
 .footer-min-warning {
   padding: 8px 10px;
