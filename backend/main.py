@@ -8,8 +8,6 @@ import uuid
 import zipfile
 from datetime import datetime
 from dotenv import load_dotenv
-import secrets
-from datetime import datetime, timedelta
 from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, Form, Request, BackgroundTasks
 import email_service
 import telegram_service
@@ -22,14 +20,18 @@ from starlette.background import BackgroundTask
 
 
 from sqlalchemy.orm import Session
-from slowapi import Limiter, _rate_limit_exceeded_handler
-from slowapi.util import get_remote_address
+from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
 import models
 import schemas
 import security
 from database import engine, get_db, SessionLocal
+from rate_limit import limiter
+
+from routers import auth as auth_router
+from routers import orders as orders_router
+from routers import products as products_router
 
 from sqlalchemy import text
 
@@ -69,8 +71,6 @@ def ensure_product_promo_columns():
 
 ensure_product_promo_columns()
 
-# Инициализация лимитера запросов (защита от брутфорса и DDoS на уровне API)
-limiter = Limiter(key_func=get_remote_address, default_limits=["120/minute"])
 
 app = FastAPI(
     title="API Интернет-магазина ООО «Сандринтайм»",
@@ -248,483 +248,6 @@ def seed_admin_user():
 
 
 seed_admin_user()
-
-
-#1. Получить весь каталог товаров
-
-@app.get("/api/products")
-@limiter.limit("60/minute")
-def get_products(
-    request: Request,
-    current_user: models.User | None = Depends(security.get_current_user_optional),
-    db: Session = Depends(get_db)
-):
-    is_admin = bool(current_user and current_user.role == "admin")
-    query = db.query(models.Product)
-    if not is_admin:
-        query = query.filter(models.Product.is_hidden == False)
-
-    items = query.all()
-
-    groups = {}
-    for p in items:
-        if p.group_id:
-            groups.setdefault(p.group_id, []).append(p)
-
-
-    result = []
-    for p in items:
-        variants = []
-        if p.group_id and len(groups.get(p.group_id, [])) > 1:
-            variants = [
-                {
-                    "id": v.id,
-                    "sku": v.sku,
-                    "colorName": v.color_name or v.name,
-                    "image": v.image,
-                    "icon": v.icon,
-                    "stock": v.stock,
-                }
-                for v in groups[p.group_id]
-            ]
-
-        product_attributes = p.attributes
-        if not product_attributes:
-            product_attributes = []
-            if p.specs:
-                product_attributes.append({"label": "Кратко", "value": p.specs})
-            if p.mechanism:
-                product_attributes.append({"label": "Механизм", "value": p.mechanism})
-            if p.case_material:
-                product_attributes.append({"label": "Материал", "value": p.case_material})
-            if p.warranty:
-                product_attributes.append({"label": "Гарантия", "value": p.warranty})
-
-        discount_percent = 0
-        if p.old_retail_price and p.old_retail_price > p.retail_price and p.retail_price > 0:
-            discount_percent = round((1 - p.retail_price / p.old_retail_price) * 100)
-
-        result.append({
-            "id": p.id,
-            "sku": p.sku,
-            "groupId": p.group_id,
-            "colorName": p.color_name,
-            "category": p.category,
-            "subcategory": p.subcategory,
-            "name": p.name,
-            "specs": p.specs,
-            "description": p.description,
-            "mechanism": p.mechanism,
-            "caseMaterial": p.case_material,
-            "warranty": p.warranty,
-            "attributes": product_attributes,
-            "icon": p.icon,
-            "image": p.image,
-            "retailPrice": p.retail_price,
-            "wholesalePrice": p.wholesale_price,
-            "oldRetailPrice": p.old_retail_price,
-            "oldWholesalePrice": p.old_wholesale_price,
-            "promoLabel": p.promo_label,
-            "discountPercent": discount_percent,
-            "minWholesaleQty": p.min_wholesale_qty,
-            "stock": p.stock,
-            "variants": variants,
-            "minWholesaleQty": p.min_wholesale_qty,
-            "stock": p.stock,
-            "isHidden": bool(p.is_hidden),
-            "variants": variants,
-
-        })
-
-
-    return result
-
-
-
-@app.post("/api/auth/login")
-@limiter.limit("5/minute")
-def login_user(request: Request, payload: schemas.LoginRequest, db: Session = Depends(get_db)):
-    user = db.query(models.User).filter(models.User.email == payload.email).first()
-    if not user or not verify_password(payload.password, user.hashed_password):
-        raise HTTPException(status_code=401, detail="Неверный email или пароль")
-
-    return build_auth_response(user)
-
-
-@app.post("/api/auth/register")
-@limiter.limit("3/hour")
-def register_user(
-    request: Request,
-    payload: schemas.RegisterRequest,
-    background_tasks: BackgroundTasks,
-    db: Session = Depends(get_db)
-):
-
-    existing = db.query(models.User).filter(models.User.email == payload.email).first()
-    if existing:
-        raise HTTPException(status_code=400, detail="Пользователь с таким email уже зарегистрирован")
-
-    is_wholesale_request = payload.role == "wholesale"
-    clean_unp = re.sub(r"\D", "", payload.unp or "") if is_wholesale_request else None
-
-    if is_wholesale_request:
-        if len(clean_unp) != 9:
-            raise HTTPException(status_code=400, detail="УНП должен состоять ровно из 9 цифр")
-        if not payload.company_name or not payload.company_name.strip():
-            raise HTTPException(status_code=400, detail="Укажите наименование организации или ИП")
-
-    new_user = models.User(
-        role="retail",
-        wholesale_status="pending" if is_wholesale_request else None,
-        email=payload.email,
-        hashed_password=hash_password(payload.password),
-        full_name=payload.full_name.strip(),
-        phone=payload.phone,
-        unp=clean_unp,
-        company_name=payload.company_name.strip() if (is_wholesale_request and payload.company_name) else None,
-        legal_address=payload.legal_address.strip() if (is_wholesale_request and payload.legal_address) else None,
-    )
-    db.add(new_user)
-    db.commit()
-    db.refresh(new_user)
-    if is_wholesale_request:
-        background_tasks.add_task(
-            telegram_service.send_wholesale_request_telegram,
-            company_name=new_user.company_name or "",
-            unp=new_user.unp or "",
-            full_name=new_user.full_name,
-            email=new_user.email,
-            phone=new_user.phone or "—",
-            legal_address=new_user.legal_address,
-            source="Регистрация нового аккаунта",
-        )
-
-    return build_auth_response(new_user)
-
-
-
-@app.patch("/api/auth/role")
-@limiter.limit("10/minute")
-def switch_user_role(
-    request: Request,
-    payload: schemas.SwitchRoleRequest,
-    background_tasks: BackgroundTasks,
-    current_user: models.User = Depends(security.get_current_user_required),
-    db: Session = Depends(get_db)
-):
-
-    if payload.role == "wholesale":
-        clean_unp = re.sub(r"\D", "", payload.unp or "")
-        if len(clean_unp) != 9:
-            raise HTTPException(status_code=400, detail="УНП должен состоять ровно из 9 цифр")
-        if not payload.company_name or not payload.company_name.strip():
-            raise HTTPException(status_code=400, detail="Укажите наименование организации или ИП")
-
-        current_user.unp = clean_unp
-        current_user.company_name = payload.company_name.strip()
-
-        if current_user.wholesale_status == "approved":
-            current_user.role = "wholesale"
-        else:
-            current_user.role = "retail"
-            current_user.wholesale_status = "pending"
-    else:
-        current_user.role = "retail"
-
-    db.commit()
-    db.refresh(current_user)
-    if payload.role == "wholesale" and current_user.wholesale_status == "pending":
-        background_tasks.add_task(
-            telegram_service.send_wholesale_request_telegram,
-            company_name=current_user.company_name or "",
-            unp=current_user.unp or "",
-            full_name=current_user.full_name,
-            email=current_user.email,
-            phone=current_user.phone or "—",
-            legal_address=current_user.legal_address,
-            source="Запрос статуса юрлица из личного кабинета",
-        )
-
-    return build_auth_response(current_user)
-
-
-@app.get("/api/auth/me")
-def get_current_user_profile(
-    current_user: models.User = Depends(security.get_current_user_required)
-):
-    return build_auth_response(current_user)
-
-
-
-#4. Создание новой заявки (защита от подмены цен и спама заказами)
-
-@app.post("/api/orders")
-@limiter.limit("5/minute")
-def create_order(
-    request: Request,
-    payload: schemas.OrderCreateRequest,
-    background_tasks: BackgroundTasks,
-    current_user: models.User | None = Depends(security.get_current_user_optional),
-    db: Session = Depends(get_db)
-):
-    is_approved_wholesale = bool(
-        current_user
-        and current_user.role == "wholesale"
-        and current_user.wholesale_status == "approved"
-    )
-    effective_role = "wholesale" if is_approved_wholesale else "retail"
-
-    if effective_role == "wholesale":
-        effective_delivery_method = "manager"
-    else:
-        if payload.delivery.method not in ("europost", "pickup"):
-            raise HTTPException(status_code=400, detail="Некорректный способ доставки")
-        effective_delivery_method = payload.delivery.method
-
-    is_europost = effective_delivery_method == "europost"
-    initial_status = "europost_pending" if is_europost else "processing"
-
-    new_order = models.Order(
-        number="TEMP",
-        user_id=current_user.id if current_user else None,
-        role=effective_role,
-        status=initial_status,
-        recipient_name=payload.recipient.full_name.strip(),
-        recipient_phone=payload.recipient.phone.strip(),
-        delivery_method=effective_delivery_method,
-        delivery_city=payload.delivery.city.strip() if (is_europost and payload.delivery.city) else None,
-        delivery_office=payload.delivery.office.strip() if (is_europost and payload.delivery.office) else None,
-        company_name=current_user.company_name if is_approved_wholesale else None,
-        unp=current_user.unp if is_approved_wholesale else None,
-        comment=payload.comment.strip() if payload.comment else None,
-        products_total_byn=0.0,
-    )
-    db.add(new_order)
-    db.flush()
-
-    new_order.number = f"СТ-{new_order.id:04d}"
-    calculated_total = 0.0
-
-    for item in payload.items:
-        product = db.query(models.Product).filter(models.Product.id == item.product_id).first()
-        if not product:
-            db.rollback()
-            raise HTTPException(status_code=404, detail=f"Товар «{item.name}» не найден в каталоге")
-        if product.is_hidden:
-            db.rollback()
-            raise HTTPException(status_code=400, detail=f"Товар «{product.name}» временно снят с продажи")
-
-        if product.stock < item.quantity:
-            db.rollback()
-            raise HTTPException(
-                status_code=400,
-                detail=f"Недостаточно товара «{product.name}» на складе (доступно: {product.stock} шт.)"
-            )
-        if is_approved_wholesale and item.quantity < (product.min_wholesale_qty or 1):
-            db.rollback()
-            raise HTTPException(
-                status_code=400,
-                detail=f"Минимальная оптовая партия для «{product.name}» — {product.min_wholesale_qty} шт."
-            )
-
-        actual_unit_price = product.wholesale_price if is_approved_wholesale else product.retail_price
-        calculated_total += actual_unit_price * item.quantity
-
-        product.stock -= item.quantity
-
-        db.add(
-            models.OrderItem(
-                order_id=new_order.id,
-                product_id=product.id,
-                sku=product.sku,
-                name=product.name,
-                quantity=item.quantity,
-                unit_price=actual_unit_price,
-            )
-        )
-
-    new_order.products_total_byn = round(calculated_total, 2)
-    db.commit()
-    db.refresh(new_order)
-
-    new_order.products_total_byn = round(calculated_total, 2)
-    db.commit()
-    db.refresh(new_order)
-
-    # Формируем текст доставки для письма-чека
-    if effective_delivery_method == "europost":
-        delivery_text = f"Европочта (г. {new_order.delivery_city}, {new_order.delivery_office})"
-    elif effective_delivery_method == "manager":
-        delivery_text = "Опт (обсуждается с менеджером)"
-    else:
-        delivery_text = "Самовывоз (ЭКСПОБЕЛ, пав. 218/219)"
-
-    order_items_snapshot = [
-        {
-            "sku": i.sku,
-            "name": i.name,
-            "quantity": i.quantity,
-            "unit_price": i.unit_price,
-        }
-        for i in new_order.items
-    ]
-
-    background_tasks.add_task(
-        telegram_service.send_new_order_telegram,
-        order_number=new_order.number,
-        created_at_str=new_order.created_at.strftime("%d.%m.%Y %H:%M"),
-        role=new_order.role,
-        recipient_name=new_order.recipient_name,
-        recipient_phone=new_order.recipient_phone,
-        delivery_text=delivery_text,
-        total_byn=new_order.products_total_byn,
-        items=order_items_snapshot,
-        company_name=new_order.company_name,
-        unp=new_order.unp,
-        comment=new_order.comment,
-    )
-
-
-    return {
-        "id": new_order.id,
-        "number": new_order.number,
-        "status": new_order.status,
-        "createdAt": new_order.created_at.strftime("%d.%m.%Y %H:%M"),
-    }
-
-
-@app.get("/api/orders")
-def get_my_orders(
-    current_user: models.User = Depends(security.get_current_user_required),
-    db: Session = Depends(get_db)
-):
-    orders = (
-        db.query(models.Order)
-        .filter(models.Order.user_id == current_user.id)
-        .order_by(models.Order.id.desc())
-        .all()
-    )
-    return [
-        {
-            "id": o.id,
-            "number": o.number,
-            "createdAt": o.created_at.strftime("%d.%m.%Y %H:%M"),
-            "status": o.status,
-            "trackCode": o.track_code,
-            "recipient": {
-                "full_name": o.recipient_name,
-                "phone": o.recipient_phone,
-            },
-            "delivery": {
-                "method": o.delivery_method,
-                "city": o.delivery_city,
-                "office": o.delivery_office,
-            },
-            "products_total_byn": o.products_total_byn,
-            "items": [
-                {
-                    "product_id": i.product_id,
-                    "sku": i.sku,
-                    "name": i.name,
-                    "quantity": i.quantity,
-                    "unit_price": i.unit_price,
-                }
-                for i in o.items
-            ],
-        }
-        for o in orders
-    ]
-
-
-def seed_initial_categories():
-    db = SessionLocal()
-    try:
-        if db.query(models.Category).count() == 0:
-            default_categories = [
-                models.Category(
-                    name="Наручные часы",
-                    icon="⌚",
-                    sort_order=1,
-                    subcategories=[
-                        "Мужские механические",
-                        "Женские кварцевые",
-                        "Спортивные и тактические",
-                        "Детские часы",
-                        "Премиум-сегмент",
-                    ],
-                ),
-                models.Category(
-                    name="Интерьерные и настенные",
-                    icon="🕰️",
-                    sort_order=2,
-                    subcategories=[
-                        "Большие настенные",
-                        "Бесшумные для спальни",
-                        "Настольные с будильником",
-                        "Каминные и ретро",
-                        "Офисные модели",
-                    ],
-                ),
-                models.Category(
-                    name="Умные часы и браслеты",
-                    icon="📱",
-                    sort_order=3,
-                    subcategories=[
-                        "Смарт-часы для спорта",
-                        "Детские часы с GPS",
-                        "Фитнес-браслеты",
-                        "Зарядные устройства",
-                    ],
-                ),
-                models.Category(
-                    name="Ремешки и комплектующие",
-                    icon="🔗",
-                    sort_order=4,
-                    subcategories=[
-                        "Кожаные ремешки",
-                        "Металлические браслеты",
-                        "Силиконовые ремешки",
-                        "Элементы питания (батарейки)",
-                        "Инструменты для ремонта",
-                    ],
-                ),
-                models.Category(
-                    name="Оптовые подборки и боксы",
-                    icon="📦",
-                    sort_order=5,
-                    subcategories=[
-                        "Микс-боксы от 10 штук",
-                        "Подарочные футляры оптом",
-                        "Витринные стойки и подставки",
-                        "Сезонные распродажи",
-                    ],
-                ),
-            ]
-            db.add_all(default_categories)
-            db.commit()
-    finally:
-        db.close()
-
-
-seed_initial_categories()
-
-@app.get("/api/categories")
-def get_categories(db: Session = Depends(get_db)):
-    cats = (
-        db.query(models.Category)
-        .order_by(models.Category.sort_order.asc(), models.Category.id.asc())
-        .all()
-    )
-    return [
-        {
-            "id": c.id,
-            "name": c.name,
-            "icon": c.icon,
-            "subcategories": c.subcategories or [],
-            "sortOrder": c.sort_order,
-        }
-        for c in cats
-    ]
 
 
 #==========================================
@@ -1731,85 +1254,6 @@ async def admin_import_backup(
     }
 
 
-@app.post("/api/auth/forgot-password")
-@limiter.limit("3/15minute")
-def forgot_password(
-    request: Request,
-    payload: schemas.ForgotPasswordRequest,
-    background_tasks: BackgroundTasks,
-    db: Session = Depends(get_db)
-):
-    clean_email = payload.email.strip().lower()
-    user = db.query(models.User).filter(models.User.email == clean_email).first()
-
-    # Всегда возвращаем одинаковый ответ, чтобы нельзя было перебором проверять наличие email в базе
-    generic_msg = "Если аккаунт с таким email зарегистрирован, мы отправили на него 6-значный код восстановления."
-
-    if not user:
-        return {"ok": True, "message": generic_msg}
-
-    # Помечаем старые неиспользованные коды для этого email как неактуальные
-    db.query(models.PasswordResetCode).filter(
-        models.PasswordResetCode.email == clean_email,
-        models.PasswordResetCode.used == False
-    ).update({"used": True})
-
-    code = f"{secrets.randbelow(1000000):06d}"
-    reset_entry = models.PasswordResetCode(
-        email=clean_email,
-        code=code,
-        expires_at=datetime.now() + timedelta(minutes=15),
-        used=False,
-    )
-    db.add(reset_entry)
-    db.commit()
-
-    background_tasks.add_task(
-        email_service.send_password_reset_code_email,
-        to_email=user.email,
-        full_name=user.full_name,
-        code=code,
-    )
-
-    return {"ok": True, "message": generic_msg}
-
-
-@app.post("/api/auth/reset-password")
-@limiter.limit("5/15minute")
-def reset_password(
-    request: Request,
-    payload: schemas.ResetPasswordRequest,
-    db: Session = Depends(get_db)
-):
-    clean_email = payload.email.strip().lower()
-    now = datetime.now()
-
-    reset_entry = (
-        db.query(models.PasswordResetCode)
-        .filter(
-            models.PasswordResetCode.email == clean_email,
-            models.PasswordResetCode.code == payload.code,
-            models.PasswordResetCode.used == False,
-            models.PasswordResetCode.expires_at >= now,
-        )
-        .order_by(models.PasswordResetCode.id.desc())
-        .first()
-    )
-
-    if not reset_entry:
-        raise HTTPException(status_code=400, detail="Неверный или просроченный код восстановления")
-
-    user = db.query(models.User).filter(models.User.email == clean_email).first()
-    if not user:
-        raise HTTPException(status_code=404, detail="Пользователь не найден")
-
-    user.hashed_password = hash_password(payload.new_password)
-    reset_entry.used = True
-    db.commit()
-
-    return {"ok": True, "message": "Пароль успешно изменён! Теперь вы можете войти с новым паролем."}
-
-
 @app.post("/api/admin/email/test")
 def admin_test_email(
     admin: models.User = Depends(security.get_current_admin_required)
@@ -1906,3 +1350,15 @@ async def send_excel_to_user_email(
     )
 
     return {"ok": True, "email": current_user.email}
+
+
+
+
+# ==========================================
+# Подключение модульных API-роутеров
+# Register modular API routers
+# ==========================================
+
+app.include_router(auth_router.router)
+app.include_router(products_router.router)
+app.include_router(orders_router.router)
