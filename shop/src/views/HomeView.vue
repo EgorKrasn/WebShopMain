@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { computed } from 'vue'
 import {
   ArrowRight,
   ArrowUpRight,
@@ -12,6 +12,8 @@ import {
 } from 'lucide-vue-next'
 import { resolveImageUrl } from '../services/api.js'
 import CategoryIcon from '../components/CategoryIcon.vue'
+import { formatPrice } from '../utils/format.js'
+import { dialTicks, useAnimatedClock } from '../composables/useAnimatedClock.js'
 
 const props = defineProps({
   categories: {
@@ -45,51 +47,9 @@ const featuredProducts = computed(() => {
   return (inStock.length > 0 ? inStock : props.products).slice(0, 4)
 })
 
-const formatPrice = (value) => {
-  return Number(value || 0).toFixed(2).replace('.', ',')
-}
-
-// --- Логика анимированных стрелочных часов (60 FPS, локальное время пользователя) ---
-const hourDeg = ref(0)
-const minuteDeg = ref(0)
-const secondDeg = ref(0)
-const digitalTime = ref('')
-let rafId = null
-
-// 60 минутных и 12 часовых делений циферблата
-const dialTicks = Array.from({ length: 60 }, (_, i) => ({
-  angle: i * 6,
-  isHour: i % 5 === 0,
-  isQuarter: i % 15 === 0
-}))
-
-const updateClock = () => {
-  const now = new Date()
-  const ms = now.getMilliseconds()
-  const sec = now.getSeconds() + ms / 1000
-  const min = now.getMinutes() + sec / 60
-  const hr = (now.getHours() % 12) + min / 60
-
-  secondDeg.value = sec * 6
-  minuteDeg.value = min * 6
-  hourDeg.value = hr * 30
-
-  const hh = String(now.getHours()).padStart(2, '0')
-  const mm = String(now.getMinutes()).padStart(2, '0')
-  digitalTime.value = `${hh}:${mm}`
-
-  rafId = requestAnimationFrame(updateClock)
-}
-
-onMounted(() => {
-  updateClock()
-})
-
-onUnmounted(() => {
-  if (rafId !== null) {
-    cancelAnimationFrame(rafId)
-  }
-})
+// Анимированные стрелочные часы (60 FPS, локальное время пользователя)
+// Animated analog clock (60 FPS, user's local time)
+const { hourDeg, minuteDeg, secondDeg, digitalTime } = useAnimatedClock()
 </script>
 
 
