@@ -1,3 +1,6 @@
+/* ==========================================
+   Общие утилиты и контейнеры
+   ========================================== */
 .empty-box {
   padding: 40px;
   text-align: center;
@@ -14,6 +17,9 @@
   gap: 16px;
 }
 
+/* ==========================================
+   Карточки (Заявки юрлиц, Категории)
+   ========================================== */
 .admin-card {
   background-color: #ffffff;
   border: 1.5px solid #e2e8f0;
@@ -60,20 +66,9 @@
   gap: 5px;
 }
 
-.status-pill.pending {
-  background-color: #fef3c7;
-  color: #92400e;
-}
-
-.status-pill.approved {
-  background-color: #dcfce7;
-  color: #166534;
-}
-
-.status-pill.rejected {
-  background-color: #fee2e2;
-  color: #b91c1c;
-}
+.status-pill.pending { background-color: #fef3c7; color: #92400e; }
+.status-pill.approved { background-color: #dcfce7; color: #166534; }
+.status-pill.rejected { background-color: #fee2e2; color: #b91c1c; }
 
 .card-details {
   font-size: 13px;
@@ -105,17 +100,12 @@
   gap: 5px;
 }
 
-.btn-approve {
-  background-color: #16a34a;
-  color: #ffffff;
-}
+.btn-approve { background-color: #16a34a; color: #ffffff; }
+.btn-reject { background-color: #fee2e2; color: #b91c1c; }
 
-.btn-reject {
-  background-color: #fee2e2;
-  color: #b91c1c;
-}
-
-/* Заказы и фильтры */
+/* ==========================================
+   Фильтры, поиск, табы
+   ========================================== */
 .order-top-filters {
   display: flex;
   flex-wrap: wrap;
@@ -207,16 +197,8 @@
   transition: all 0.15s ease;
 }
 
-.filter-pill-btn:hover {
-  border-color: #0f172a;
-  color: #0f172a;
-}
-
-.filter-pill-btn.active {
-  background-color: #0f172a;
-  border-color: #0f172a;
-  color: #A3D2F9;
-}
+.filter-pill-btn:hover { border-color: #0f172a; color: #0f172a; }
+.filter-pill-btn.active { background-color: #0f172a; border-color: #0f172a; color: #A3D2F9; }
 
 .filter-pill-count {
   background-color: #f1f5f9;
@@ -245,126 +227,15 @@
   cursor: pointer;
 }
 
+/* ==========================================
+   Общие элементы вкладок (Товары, Категории)
+   ========================================== */
 .orders-admin-list {
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
 
-.order-admin-card {
-  background-color: #ffffff;
-  border: 1px solid #cbd5e1;
-  border-radius: 16px;
-  padding: 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.order-admin-head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid #e2e8f0;
-}
-
-.order-num {
-  font-size: 16px;
-  font-weight: 800;
-  margin-right: 8px;
-}
-
-.order-date {
-  font-size: 12px;
-  color: #64748b;
-  margin-right: 8px;
-}
-
-.role-badge {
-  font-size: 11px;
-  font-weight: 700;
-  padding: 3px 8px;
-  border-radius: 8px;
-  background-color: #f1f5f9;
-}
-
-.role-badge.wholesale {
-  background-color: #0f172a;
-  color: #A3D2F9;
-}
-
-.order-sum {
-  font-size: 18px;
-  font-weight: 800;
-}
-
-.order-client-info {
-  font-size: 13px;
-  color: #334155;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.order-items-mini {
-  list-style: none;
-  background-color: #f8fafc;
-  padding: 10px 12px;
-  border-radius: 10px;
-  font-size: 13px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.order-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px;
-  padding-top: 8px;
-  border-top: 1px dashed #cbd5e1;
-}
-
-.control-group {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 220px;
-}
-
-.control-group label {
-  font-size: 11px;
-  font-weight: 700;
-  color: #475569;
-}
-
-.admin-select,
-.admin-input {
-  height: 38px;
-  padding: 0 10px;
-  border-radius: 9px;
-  border: 1.5px solid #cbd5e1;
-  font-size: 13px;
-  background-color: #ffffff;
-}
-
-.btn-save-order {
-  height: 38px;
-  padding: 0 18px;
-  border-radius: 9px;
-  border: none;
-  background-color: #0f172a;
-  color: #A3D2F9;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-/* Тулбар, поиск, кнопки действий */
 .products-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -397,15 +268,9 @@
   cursor: pointer;
 }
 
-.sub-text {
-  font-size: 11px;
-  color: #64748b;
-}
+.sub-text { font-size: 11px; color: #64748b; }
 
-.row-actions {
-  display: flex;
-  gap: 6px;
-}
+.row-actions { display: flex; gap: 6px; }
 
 .btn-icon {
   width: 34px;
@@ -420,55 +285,18 @@
   transition: all 0.16s ease;
 }
 
-.btn-icon.save {
-  background-color: #f0fdf4;
-  border-color: #86efac;
-  color: #16a34a;
-}
+.btn-icon.save { background-color: #f0fdf4; border-color: #86efac; color: #16a34a; }
+.btn-icon.save:hover { background-color: #16a34a; border-color: #16a34a; color: #ffffff; }
+.btn-icon.edit { background-color: #f0f9ff; border-color: #7dd3fc; color: #0284c7; }
+.btn-icon.edit:hover { background-color: #0284c7; border-color: #0284c7; color: #ffffff; }
+.btn-icon.copy { background-color: #f5f3ff; border-color: #c4b5fd; color: #7c3aed; }
+.btn-icon.copy:hover { background-color: #7c3aed; border-color: #7c3aed; color: #ffffff; }
+.btn-icon.del { background-color: #fef2f2; border-color: #fca5a5; color: #dc2626; }
+.btn-icon.del:hover { background-color: #dc2626; border-color: #dc2626; color: #ffffff; }
 
-.btn-icon.save:hover {
-  background-color: #16a34a;
-  border-color: #16a34a;
-  color: #ffffff;
-}
-
-.btn-icon.edit {
-  background-color: #f0f9ff;
-  border-color: #7dd3fc;
-  color: #0284c7;
-}
-
-.btn-icon.edit:hover {
-  background-color: #0284c7;
-  border-color: #0284c7;
-  color: #ffffff;
-}
-
-.btn-icon.copy {
-  background-color: #f5f3ff;
-  border-color: #c4b5fd;
-  color: #7c3aed;
-}
-
-.btn-icon.copy:hover {
-  background-color: #7c3aed;
-  border-color: #7c3aed;
-  color: #ffffff;
-}
-
-.btn-icon.del {
-  background-color: #fef2f2;
-  border-color: #fca5a5;
-  color: #dc2626;
-}
-
-.btn-icon.del:hover {
-  background-color: #dc2626;
-  border-color: #dc2626;
-  color: #ffffff;
-}
-
-/* Общие модальные формы */
+/* ==========================================
+   Модальные окна и формы (Общие)
+   ========================================== */
 .modal-overlay {
   position: fixed;
   inset: 0;
@@ -516,93 +344,18 @@
   gap: 12px;
 }
 
-.form-grid-2 {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
+.form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.form-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
 
-.form-grid-4 {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 10px;
-}
+.f-group { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.f-group label { font-size: 12px; font-weight: 700; color: #334155; }
+.f-group input, .f-group select, .f-group textarea { width: 100%; min-width: 0; padding: 8px 10px; border-radius: 9px; border: 1.5px solid #cbd5e1; font-size: 13px; }
 
-.f-group {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
+.admin-select, .admin-input { height: 38px; padding: 0 10px; border-radius: 9px; border: 1.5px solid #cbd5e1; font-size: 13px; background-color: #ffffff; }
 
-.f-group label {
-  font-size: 12px;
-  font-weight: 700;
-  color: #334155;
-}
-
-.f-group input,
-.f-group select,
-.f-group textarea {
-  width: 100%;
-  min-width: 0;
-  padding: 8px 10px;
-  border-radius: 9px;
-  border: 1.5px solid #cbd5e1;
-  font-size: 13px;
-}
-
-.attrs-editor {
-  background-color: #f8fafc;
-  padding: 12px;
-  border-radius: 12px;
-  border: 1px solid #e2e8f0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.attrs-head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.btn-add-attr {
-  padding: 4px 10px;
-  border-radius: 7px;
-  border: 1px solid #0284c7;
-  background-color: #e0f2fe;
-  color: #0369a1;
-  font-size: 11px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.attr-row {
-  display: grid;
-  grid-template-columns: 1fr 1.3fr 32px;
-  gap: 8px;
-}
-
-.attr-row input {
-  height: 34px;
-  padding: 0 8px;
-  border-radius: 8px;
-  border: 1px solid #cbd5e1;
-  font-size: 13px;
-}
-
-.btn-del-attr {
-  border: none;
-  background-color: #fee2e2;
-  color: #b91c1c;
-  border-radius: 8px;
-  cursor: pointer;
+.btn-save-order {
+  height: 38px; padding: 0 18px; border-radius: 9px; border: none;
+  background-color: #0f172a; color: #A3D2F9; font-size: 13px; font-weight: 700; cursor: pointer;
 }
 
 .editor-foot {
@@ -614,26 +367,15 @@
 }
 
 .btn-cancel {
-  height: 38px;
-  padding: 0 16px;
-  border-radius: 10px;
-  border: 1px solid #cbd5e1;
-background-color: #ffffff;
-cursor: pointer;
+  height: 38px; padding: 0 16px; border-radius: 10px;
+  border: 1px solid #cbd5e1; background-color: #ffffff; cursor: pointer;
 }
+
 .btn-submit-prod {
-height: 38px;
-padding: 0 18px;
-border-radius: 10px;
-border: none;
-background-color: #16a34a;
-color: #ffffff;
-font-weight: 700;
-cursor: pointer;
+  height: 38px; padding: 0 18px; border-radius: 10px;
+  border: none; background-color: #16a34a; color: #ffffff; font-weight: 700; cursor: pointer;
 }
+
 @media (max-width: 640px) {
-.form-grid-2,
-.form-grid-4 {
-grid-template-columns: 1fr;
-}
+  .form-grid-2, .form-grid-4 { grid-template-columns: 1fr; }
 }
