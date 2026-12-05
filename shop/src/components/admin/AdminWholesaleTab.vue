@@ -760,5 +760,5 @@ const handleSendNewsletter = async () => {
   cursor: pointer;
   padding: 2px;
 }
-
+ 
 </style>

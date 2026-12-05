@@ -294,18 +294,6 @@ const selectCategory = (categoryName, subcategoryName = '') => {
             <span class="cat-name">{{ cat.name }}</span>
             <ChevronRight :size="16" class="cat-arrow" />
           </li>
-          <li 
-            v-for="(cat, index) in categories" 
-            :key="cat.id"
-            class="category-item"
-            :class="{ active: activeCategory === index }"
-            @mouseenter="activeCategory = index"
-            @click="selectCategory(cat.name)"
-          >
-            <span class="cat-icon"><CategoryIcon :icon="cat.icon" :size="18" /></span>
-            <span class="cat-name">{{ cat.name }}</span>
-            <ChevronRight :size="16" class="cat-arrow" />
-          </li>
 
           <!-- Информационные разделы (видны на мобильных устройствах в шторке) -->
           <li class="drawer-info-divider">Информация</li>

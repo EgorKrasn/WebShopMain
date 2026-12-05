@@ -14,8 +14,8 @@ from utils.images import (
 
 router = APIRouter(prefix="/api/admin", tags=["admin:uploads"])
 
-# Папка uploads (относительно main.py) / uploads dir (relative to main.py)
-UPLOAD_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "uploads")
+# Поднимаемся на 2 уровня вверх (из routers/ в backend/) и ищем папку uploads
+UPLOAD_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "uploads")
 
 
 @router.post("/upload-image")

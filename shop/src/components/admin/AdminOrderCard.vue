@@ -1,17 +1,13 @@
 <script setup>
+import { computed } from 'vue'
 import {
-  ChevronDown,
-  ChevronUp,
-  Building2,
-  ShoppingBag,
-  Trash2,
-  FileSpreadsheet,
+  ChevronDown, ChevronUp, Trash2, FileSpreadsheet
 } from 'lucide-vue-next'
 import { exportAdminOrderToExcel } from '../../utils/excelExport.js'
 
 const props = defineProps({
   order: { type: Object, required: true },
-  draft: { type: Object, default: null }, // orderDrafts[order.id]
+  draft: { type: Object, default: null },
   isCollapsed: { type: Boolean, default: false },
 })
 
@@ -25,62 +21,47 @@ const handleExport = () => {
   exportAdminOrderToExcel(props.order)
   emit('export')
 }
+
+const badgeInfo = computed(() => {
+  if (props.order.status === 'cancelled') return { text: 'Отменён', color: 'rejected' }
+  if (props.order.status === 'completed') return { text: 'Выполнено', color: 'approved' }
+  return null
+})
 </script>
 
 <template>
   <article class="order-admin-card">
-    <!-- Шапка карточки -->
-    <div
-      class="order-admin-head"
-      style="cursor: pointer; user-select: none"
-      @click="emit('toggle')"
-    >
-      <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+    <!-- Шапка -->
+    <div class="order-admin-head" @click="emit('toggle')">
+      <div class="head-left">
         <strong class="order-num">Заказ №{{ order.number }}</strong>
         <span class="order-date">от {{ order.createdAt }}</span>
         <span class="role-badge" :class="order.role">
-          {{
-            order.role === 'wholesale'
-              ? `🏢 Опт (${order.companyName || 'УНП ' + order.unp})`
-              : '🛍️ Розница'
-          }}
+          {{ order.role === 'wholesale' ? `🏢 Опт (${order.companyName || 'УНП ' + order.unp})` : '🛍️ Розница' }}
         </span>
-        <span v-if="isCollapsed" class="order-date">
-          • {{ order.recipient.full_name }} ({{ order.items.length }} поз.)
+        
+        <!-- Бейдж для архива -->
+        <span v-if="badgeInfo" class="status-badge" :class="badgeInfo.color">
+          {{ badgeInfo.text }}
         </span>
       </div>
 
-      <div style="display: flex; align-items: center; gap: 10px" @click.stop>
-        <button
-          type="button"
-          class="filter-pill-btn"
-          style="padding: 4px 10px; font-size: 12px"
-          title="Скачать заявку в Excel (.xlsx)"
-          @click="handleExport"
-        >
-          <FileSpreadsheet :size="14" />
-          <span>Excel</span>
+      <div class="head-right" @click.stop>
+        <button type="button" class="btn-excel" title="Скачать в Excel" @click="handleExport">
+          <FileSpreadsheet :size="14" /> <span>Excel</span>
         </button>
         <div class="order-sum">{{ formatPrice(order.products_total_byn) }} BYN</div>
-        <button
-          type="button"
-          class="btn-icon"
-          :title="isCollapsed ? 'Развернуть' : 'Свернуть'"
-          @click="emit('toggle')"
-        >
+        <button type="button" class="btn-toggle" @click="emit('toggle')">
           <ChevronDown v-if="isCollapsed" :size="16" />
           <ChevronUp v-else :size="16" />
         </button>
       </div>
     </div>
 
-    <!-- Развернутое содержимое -->
+    <!-- Контент -->
     <template v-if="!isCollapsed">
       <div class="order-client-info">
-        <div>
-          <strong>Получатель:</strong> {{ order.recipient.full_name }} •
-          {{ order.recipient.phone }}
-        </div>
+        <div><strong>Получатель:</strong> {{ order.recipient.full_name }} • {{ order.recipient.phone }}</div>
         <div>
           <strong>Доставка:</strong>
           <template v-if="order.delivery.method === 'europost'">
@@ -89,51 +70,41 @@ const handleExport = () => {
           <template v-else-if="order.delivery.method === 'manager'">
             Опт (обсуждается с менеджером)
           </template>
-          <template v-else> Самовывоз (ЭКСПОБЕЛ, пав. 218/219) </template>
+          <template v-else>Самовывоз (ЭКСПОБЕЛ, пав. 218/219)</template>
         </div>
+        <div v-if="order.trackCode"><strong>Трек-код:</strong> {{ order.trackCode }}</div>
         <div v-if="order.comment"><strong>Комментарий:</strong> {{ order.comment }}</div>
       </div>
 
       <ul class="order-items-mini">
         <li v-for="item in order.items" :key="item.product_id">
-          [{{ item.sku }}] {{ item.name }} —
-          <strong>{{ item.quantity }} шт.</strong> × {{ formatPrice(item.unit_price) }} BYN
+          [{{ item.sku }}] {{ item.name }} — <strong>{{ item.quantity }} шт.</strong> × {{ formatPrice(item.unit_price) }} BYN
         </li>
       </ul>
 
+      <!-- Панель управления -->
       <div v-if="draft" class="order-controls">
         <div class="control-group">
-          <label>Статус заказа:</label>
+          <label>Изменить статус:</label>
           <select v-model="draft.status" class="admin-select">
             <option value="processing">В обработке</option>
-            <option value="europost_pending">Уточняется доставка Европочтой</option>
-            <option value="shipped">Отправлено Европочтой</option>
-            <option value="ready_pickup">Готово к самовывозу (ЭКСПОБЕЛ)</option>
+            <option value="europost_pending">Уточняется Европочта</option>
+            <option value="shipped">Отправлено</option>
+            <option value="ready_pickup">Готово к самовывозу</option>
             <option value="completed">Выполнено (в архив)</option>
-            <option value="cancelled">Отменён (возврат на склад)</option>
+            <option value="cancelled">Отменён</option>
           </select>
         </div>
 
-        <div class="control-group">
+        <div v-if="!badgeInfo || order.status !== 'cancelled'" class="control-group">
           <label>Трек-код Европочты:</label>
-          <input
-            v-model="draft.trackCode"
-            type="text"
-            class="admin-input"
-            placeholder="Например: BY123456789"
-          />
+          <input v-model="draft.trackCode" type="text" class="admin-input" placeholder="BY123456789" />
         </div>
 
-        <button type="button" class="btn-save-order" @click="emit('save')">
-          Сохранить
-        </button>
-        <button
-          type="button"
-          class="btn-icon del"
-          title="Удалить заказ"
-          @click="emit('delete')"
-        >
-          <Trash2 :size="15" />
+        <button type="button" class="btn-save-order" @click="emit('save')">Сохранить</button>
+        
+        <button type="button" class="btn-del" title="Удалить заказ" @click="emit('delete')">
+          <Trash2 :size="16" />
         </button>
       </div>
     </template>
@@ -141,80 +112,79 @@ const handleExport = () => {
 </template>
 
 <style scoped>
-/* Стили, относящиеся строго к карточке заказа */
 .order-admin-card {
   background-color: #ffffff;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #cbd5e1;
   border-radius: 14px;
   padding: 16px;
   display: flex;
   flex-direction: column;
   gap: 14px;
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.03);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
 }
 
 .order-admin-head {
   display: flex;
-  align-items: center;
   justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  border-bottom: 1px solid #f1f5f9;
+  padding-bottom: 12px;
+  cursor: pointer;
+}
+
+.head-left {
+  display: flex;
+  align-items: center;
   gap: 10px;
   flex-wrap: wrap;
-  border-bottom: 1px solid #f1f5f9;
-  padding-bottom: 10px;
 }
 
-.order-num {
-  font-size: 15px;
-  font-weight: 800;
-  color: #0f172a;
-}
-
-.order-date {
-  font-size: 12px;
-  color: #64748b;
-}
+.order-num { font-size: 16px; font-weight: 800; color: #0f172a; }
+.order-date { font-size: 13px; color: #64748b; }
 
 .role-badge {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
-  padding: 3px 8px;
-  border-radius: 6px;
+  padding: 4px 10px;
+  border-radius: 8px;
 }
+.role-badge.wholesale { background-color: #e0f2fe; color: #0284c7; }
+.role-badge.retail { background-color: #f1f5f9; color: #475569; }
 
-.role-badge.wholesale {
-  background-color: #e0f2fe;
-  color: #0284c7;
+.status-badge {
+  font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 999px;
 }
+.status-badge.approved { background-color: #dcfce7; color: #166534; }
+.status-badge.rejected { background-color: #fee2e2; color: #b91c1c; }
 
-.role-badge.retail {
-  background-color: #f1f5f9;
-  color: #475569;
-}
-
-.order-sum {
-  font-size: 16px;
-  font-weight: 800;
-  color: #0f172a;
-}
-
-.order-client-info {
-  font-size: 13px;
-  color: #334155;
+.head-right {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  align-items: center;
+  gap: 12px;
 }
+
+.btn-excel {
+  display: inline-flex; align-items: center; gap: 6px;
+  background-color: #f0fdf4; color: #16a34a; border: 1px solid #86efac;
+  padding: 4px 10px; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer;
+}
+.btn-excel:hover { background-color: #16a34a; color: #fff; }
+
+.order-sum { font-size: 18px; font-weight: 800; color: #0f172a; }
+
+.btn-toggle {
+  background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 8px;
+  width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.btn-toggle:hover { background: #e2e8f0; }
+
+.order-client-info { font-size: 13.5px; color: #334155; display: flex; flex-direction: column; gap: 6px; }
 
 .order-items-mini {
-  list-style: none;
-  padding: 10px 12px;
-  background-color: #f8fafc;
-  border-radius: 10px;
-  font-size: 13px;
-  color: #475569;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  list-style: none; padding: 12px 14px; background-color: #f8fafc;
+  border-radius: 10px; font-size: 13px; display: flex; flex-direction: column; gap: 6px;
 }
 
 .order-controls {
@@ -222,32 +192,34 @@ const handleExport = () => {
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 12px;
-  padding-top: 12px;
+  padding-top: 14px;
   border-top: 1px dashed #e2e8f0;
 }
 
-.control-group {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  flex: 1;
-  min-width: 200px;
+.control-group { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 180px; }
+.control-group label { font-size: 12px; font-weight: 700; color: #64748b; }
+
+.admin-select, .admin-input {
+  height: 38px; padding: 0 10px; border-radius: 9px;
+  border: 1.5px solid #cbd5e1; font-size: 13px; width: 100%; box-sizing: border-box;
 }
 
-.control-group label {
-  font-size: 12px;
-  font-weight: 700;
-  color: #64748b;
+.btn-save-order {
+  height: 38px; padding: 0 18px; border-radius: 9px; border: none;
+  background-color: #0f172a; color: #A3D2F9; font-size: 13px; font-weight: 700; cursor: pointer;
 }
+.btn-save-order:hover { background-color: #1e293b; }
+
+.btn-del {
+  height: 38px; width: 38px; border-radius: 9px;
+  border: 1.5px solid #fca5a5; background-color: #fef2f2; color: #dc2626;
+  display: flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.btn-del:hover { background-color: #dc2626; color: #fff; }
 
 @media (max-width: 600px) {
-  .order-admin-head {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-  .order-controls {
-    flex-direction: column;
-    align-items: stretch;
-  }
+  .order-admin-head { flex-direction: column; align-items: flex-start; }
+  .head-right { width: 100%; justify-content: space-between; }
+  .order-controls { flex-direction: column; align-items: stretch; }
 }
 </style>

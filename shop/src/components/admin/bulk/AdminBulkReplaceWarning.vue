@@ -35,7 +35,7 @@ const emit = defineEmits(['close', 'confirm'])
 </template>
 
 <style scoped>
-/* Стили .bulk-modal-backdrop, .bulk-warning-modal, .warn-* из AdminBulkTab.vue копируем сюда */
+
 .bulk-modal-backdrop { position: fixed; inset: 0; background-color: rgba(15, 23, 42, 0.72); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 500; }
 .bulk-warning-modal { width: 100%; max-width: 460px; background-color: #ffffff; border-radius: 20px; padding: 24px; box-shadow: 0 24px 50px rgba(15, 23, 42, 0.35); display: flex; flex-direction: column; gap: 14px; }
 .warn-modal-head { display: flex; align-items: center; justify-content: space-between; }

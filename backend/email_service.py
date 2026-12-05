@@ -2,7 +2,9 @@ import os
 import smtplib
 from email.message import EmailMessage
 from typing import Optional
+import socket
 
+import socket
 
 def send_email(
     to_email: str,
@@ -12,6 +14,7 @@ def send_email(
     attachment_bytes: Optional[bytes] = None,
     attachment_filename: Optional[str] = None,
 ) -> bool:
+
     """
     Отправляет Email через SMTP (SSL или STARTTLS) из переменных .env.
     Если SMTP_USER не настроен, работает в Dev-режиме: выводит письмо в консоль сервера.

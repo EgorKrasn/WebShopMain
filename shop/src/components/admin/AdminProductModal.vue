@@ -5,6 +5,7 @@ import { Copy, ClipboardPaste, Upload, Layers, EyeOff, GripVertical } from 'luci
 
 import { api, resolveImageUrl } from '../../services/api.js'
 import { useBackdropClose } from '../../composables/useBackdropClose.js'
+import AdminProductAttributes from './product/AdminProductAttributes.vue'
 import './admin.css'
 
 
@@ -629,61 +630,11 @@ const submitProductForm = async () => {
           </div>
         </div>
 
-        <div class="attrs-editor">
-          <div class="attrs-head">
-            <label>Характеристики в карточке (названия полей можно менять):</label>
-            <div class="attrs-head-actions">
-              <button
-                type="button"
-                class="btn-attr-tool copy"
-                title="Скопировать все характеристики этого товара"
-                @click="copyProductAttributes"
-              >
-                <Copy :size="13" />
-                <span>Копировать</span>
-              </button>
-              <button
-                type="button"
-                class="btn-attr-tool paste"
-                :disabled="copiedAttributes.length === 0"
-                :title="
-                  copiedAttributes.length > 0
-                    ? `Вставить скопированные характеристики (${copiedAttributes.length} шт.)`
-                    : 'Сначала скопируйте характеристики из другого товара'
-                "
-                @click="pasteProductAttributes"
-              >
-                <ClipboardPaste :size="13" />
-                <span>Вставить{{ copiedAttributes.length > 0 ? ` (${copiedAttributes.length})` : '' }}</span>
-              </button>
-              <button type="button" class="btn-add-attr" @click="addAttributeRow">
-                + Добавить поле
-              </button>
-            </div>
-          </div>
-          <div
-            v-for="(attr, idx) in productForm.attributes"
-            :key="idx"
-            class="attr-row attr-row-draggable"
-            :class="{
-              'is-dragging': draggedAttrIndex === idx,
-              'is-drag-over': dragOverAttrIndex === idx
-            }"
-            draggable="true"
-            @dragstart="onAttrDragStart(idx, $event)"
-            @dragover="onAttrDragOver(idx, $event)"
-            @drop="onAttrDrop(idx, $event)"
-            @dragend="onAttrDragEnd"
-          >
-            <span class="attr-drag-handle" title="Потяните, чтобы изменить порядок">
-              <GripVertical :size="15" />
-            </span>
-            <input v-model="attr.label" type="text" placeholder="Название поля (напр. Водозащита)" />
-            <input v-model="attr.value" type="text" placeholder="Значение (напр. 5 ATM)" />
-            <button type="button" class="btn-del-attr" @click="removeAttributeRow(idx)">✕</button>
-          </div>
-
-        </div>
+        <AdminProductAttributes 
+          v-model="productForm.attributes" 
+          @toast="emit('toast', $event)" 
+          @error="emit('error', $event)" 
+        />
       </div>
 
       <div class="editor-foot">
@@ -798,42 +749,12 @@ const submitProductForm = async () => {
   color: #92400e;
 }
 
-.attrs-head-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-}
 
-.btn-attr-tool {
-  height: 26px;
-  padding: 0 9px;
-  border-radius: 7px;
-  font-size: 11px;
-  font-weight: 700;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  transition: all 0.15s ease;
-}
-
-.btn-attr-tool.copy {
-  border: 1px solid #cbd5e1;
-  background-color: #ffffff;
-  color: #334155;
-}
 
 .btn-attr-tool.copy:hover {
   border-color: #0f172a;
   background-color: #f1f5f9;
   color: #0f172a;
-}
-
-.btn-attr-tool.paste {
-  border: 1px solid #c4b5fd;
-  background-color: #f5f3ff;
-  color: #6d28d9;
 }
 
 .btn-attr-tool.paste:hover:not(:disabled) {
@@ -890,14 +811,6 @@ const submitProductForm = async () => {
   line-height: 1.4;
 }
 
-.attr-row-draggable {
-  grid-template-columns: 24px 1fr 1fr 32px !important;
-  align-items: center;
-  border-radius: 8px;
-  padding: 2px;
-  transition: background-color 0.15s ease, transform 0.15s ease;
-}
-
 .attr-row-draggable.is-dragging {
   opacity: 0.45;
 }
@@ -907,14 +820,6 @@ const submitProductForm = async () => {
   outline: 1.5px dashed #0284c7;
 }
 
-.attr-drag-handle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: #94a3b8;
-  cursor: grab;
-  user-select: none;
-}
 
 .attr-drag-handle:hover {
   color: #0f172a;

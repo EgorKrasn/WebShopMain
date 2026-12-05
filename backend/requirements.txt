@@ -9,4 +9,3 @@ PyJWT
 slowapi
 python-dotenv
 Pillow
-
