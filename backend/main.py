@@ -61,7 +61,6 @@ app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 UPLOAD_DIR = os.path.join(os.path.dirname(__file__), "uploads")
 os.makedirs(UPLOAD_DIR, exist_ok=True)
-app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
 
 # Настройка CORS
 raw_origins = os.getenv("ALLOWED_ORIGINS", "")
@@ -133,5 +132,6 @@ app.include_router(admin_categories_router.router)
 app.include_router(admin_backup_router.router)
 app.include_router(admin_tests_router.router)
 app.include_router(uploads_router.router)
+app.include_router(uploads_router.public_uploads_router)
 app.include_router(email_router.router)
 app.include_router(seo_router.router)

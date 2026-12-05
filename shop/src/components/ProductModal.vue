@@ -240,13 +240,17 @@ const increaseQty = () => {
         <div class="modal-content">
           <!-- Левая колонка: Крупное фото или заглушка + остаток на складе -->
           <div class="media-column">
-            <div class="large-image-box">
+            <div class="large-image-box" @contextmenu.prevent>
               <img 
                 v-if="product.image" 
                 :src="resolveImageUrl(product.image)" 
                 :alt="product.name" 
                 class="large-photo"
+                draggable="false"
+                @contextmenu.prevent
+                @dragstart.prevent
               />
+
               <div v-else class="large-placeholder">
                 <span class="large-icon">
                   <Watch :size="58" :stroke-width="1.5" color="#94a3b8" />
@@ -526,11 +530,14 @@ padding: 14px;
 overflow: hidden;
 }
 .large-photo {
-width: 100%;
-height: 100%;
-object-fit: contain;
-display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  user-select: none;
+  -webkit-user-drag: none;
 }
+
 .large-placeholder {
 display: flex;
 flex-direction: column;
