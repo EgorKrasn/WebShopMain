@@ -24,6 +24,7 @@ from routers.admin import orders as admin_orders_router
 from routers.admin import products as admin_products_router
 from routers.admin import tests as admin_tests_router
 from routers.admin import wholesale as admin_wholesale_router
+from routers import seo as seo_router
 from services.auth_service import hash_password
 
 load_dotenv()
@@ -133,3 +134,4 @@ app.include_router(admin_backup_router.router)
 app.include_router(admin_tests_router.router)
 app.include_router(uploads_router.router)
 app.include_router(email_router.router)
+app.include_router(seo_router.router)
