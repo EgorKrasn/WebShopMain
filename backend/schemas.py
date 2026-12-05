@@ -138,11 +138,36 @@ class WholesaleDecisionSchema(BaseModel):
     decision: str = Field(..., pattern="^(approved|rejected)$")
 
 
+ALLOWED_ORDER_STATUSES = {
+    "processing",          # В обработке
+    "delivery_clarifying", # Уточняется стоимость доставки
+    "europost_pending",    # Уточняется стоимость доставки (legacy)
+    "awaiting_payment",    # Ожидает оплаты / Счёт выставлен
+    "paid",                # Оплачен
+    "accepted",            # Принят в работу
+    "assembling",          # На сборке
+    "shipped",             # Передан в доставку
+    "ready_pickup",        # Готов к отгрузке / Самовывозу
+    "completed",           # Выполнен / Доставлен
+    "cancelled",           # Отменён
+}
+
+
 class AdminOrderPatchSchema(BaseModel):
     """Частичное обновление заказа / Partial order update."""
     model_config = ConfigDict(extra="forbid")
     status: Optional[str] = Field(None, max_length=40)
     trackCode: Optional[str] = Field(None, max_length=100)
+
+    @field_validator("status")
+    @classmethod
+    def validate_order_status(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        if v not in ALLOWED_ORDER_STATUSES:
+            raise ValueError("Недопустимый статус заказа")
+        return v
+
 
 
 class VisibilityPatchSchema(BaseModel):

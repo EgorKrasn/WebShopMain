@@ -1,5 +1,5 @@
 import { ref, computed } from 'vue'
-
+import { normalizeOrderStatus } from '../utils/orderStatuses.js'
 /**
  * Фильтрация и управление сворачиванием карточек заказов в админке.
  * Filtering and collapse logic for admin order cards.
@@ -62,13 +62,13 @@ export function useAdminOrdersFilter(orders) {
 			)
 		})
 	})
-
 	// Считаем количество заказов для каждого статуса (для бейджей на кнопках)
 	// Count orders per status (for filter pills)
 	const orderCountsByStatus = computed(() => {
 		const counts = { all: baseFilteredOrders.value.length }
 		for (const order of baseFilteredOrders.value) {
-			counts[order.status] = (counts[order.status] || 0) + 1
+			const normStatus = normalizeOrderStatus(order.status)
+			counts[normStatus] = (counts[normStatus] || 0) + 1
 		}
 		return counts
 	})
@@ -80,7 +80,7 @@ export function useAdminOrdersFilter(orders) {
 			return baseFilteredOrders.value
 		}
 		return baseFilteredOrders.value.filter(
-			o => o.status === selectedOrderStatus.value,
+			o => normalizeOrderStatus(o.status) === selectedOrderStatus.value,
 		)
 	})
 

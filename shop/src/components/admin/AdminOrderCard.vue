@@ -1,9 +1,14 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, watchEffect } from 'vue'
 import {
   ChevronDown, ChevronUp, Trash2, FileSpreadsheet
 } from 'lucide-vue-next'
 import { exportAdminOrderToExcel } from '../../utils/excelExport.js'
+import {
+  ORDER_STATUS_LIST,
+  getOrderStatusMeta,
+  normalizeOrderStatus,
+} from '../../utils/orderStatuses.js'
 
 const props = defineProps({
   order: { type: Object, required: true },
@@ -12,6 +17,13 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['toggle', 'save', 'delete', 'export'])
+
+// Синхронизируем legacy-статус в draft, чтобы select всегда отображал актуальный пункт
+watchEffect(() => {
+  if (props.draft && props.draft.status === 'europost_pending') {
+    props.draft.status = normalizeOrderStatus(props.draft.status)
+  }
+})
 
 const formatPrice = (value) => {
   return Number(value || 0).toFixed(2).replace('.', ',')
@@ -22,11 +34,7 @@ const handleExport = () => {
   emit('export')
 }
 
-const badgeInfo = computed(() => {
-  if (props.order.status === 'cancelled') return { text: 'Отменён', color: 'rejected' }
-  if (props.order.status === 'completed') return { text: 'Выполнено', color: 'approved' }
-  return null
-})
+const statusMeta = computed(() => getOrderStatusMeta(props.order.status))
 </script>
 
 <template>
@@ -39,10 +47,14 @@ const badgeInfo = computed(() => {
         <span class="role-badge" :class="order.role">
           {{ order.role === 'wholesale' ? `🏢 Опт (${order.companyName || 'УНП ' + order.unp})` : '🛍️ Розница' }}
         </span>
-        
-        <!-- Бейдж для архива -->
-        <span v-if="badgeInfo" class="status-badge" :class="badgeInfo.color">
-          {{ badgeInfo.text }}
+
+        <!-- Бейдж текущего статуса (в активных и в архиве) -->
+        <span
+          class="status-badge"
+          :style="{ backgroundColor: statusMeta.bg, color: statusMeta.color }"
+        >
+          <component :is="statusMeta.icon" :size="12" />
+          <span>{{ statusMeta.label }}</span>
         </span>
       </div>
 
@@ -87,22 +99,23 @@ const badgeInfo = computed(() => {
         <div class="control-group">
           <label>Изменить статус:</label>
           <select v-model="draft.status" class="admin-select">
-            <option value="processing">В обработке</option>
-            <option value="europost_pending">Уточняется Европочта</option>
-            <option value="shipped">Отправлено</option>
-            <option value="ready_pickup">Готово к самовывозу</option>
-            <option value="completed">Выполнено (в архив)</option>
-            <option value="cancelled">Отменён</option>
+            <option
+              v-for="st in ORDER_STATUS_LIST"
+              :key="st.value"
+              :value="st.value"
+            >
+              {{ st.label }}{{ st.isArchive ? ' (в архив)' : '' }}
+            </option>
           </select>
         </div>
 
-        <div v-if="!badgeInfo || order.status !== 'cancelled'" class="control-group">
-          <label>Трек-код Европочты:</label>
+        <div v-if="order.status !== 'cancelled'" class="control-group">
+          <label>Трек-код доставки:</label>
           <input v-model="draft.trackCode" type="text" class="admin-input" placeholder="BY123456789" />
         </div>
 
         <button type="button" class="btn-save-order" @click="emit('save')">Сохранить</button>
-        
+
         <button type="button" class="btn-del" title="Удалить заказ" @click="emit('delete')">
           <Trash2 :size="16" />
         </button>
@@ -110,6 +123,7 @@ const badgeInfo = computed(() => {
     </template>
   </article>
 </template>
+
 
 <style scoped>
 .order-admin-card {
@@ -155,9 +169,9 @@ const badgeInfo = computed(() => {
 
 .status-badge {
   font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 999px;
+  display: inline-flex; align-items: center; gap: 5px;
 }
-.status-badge.approved { background-color: #dcfce7; color: #166534; }
-.status-badge.rejected { background-color: #fee2e2; color: #b91c1c; }
+
 
 .head-right {
   display: flex;

@@ -174,8 +174,8 @@ export const generateUpdateTemplate = async products => {
 }
 
 export const generateCreateTemplate = async categories => {
-	const defaultCat = props.categories?.[0]?.name || 'Будильники'
-	const defaultSub = props.categories?.[0]?.subcategories?.[0] || 'Стрелочные'
+	const defaultCat = categories?.[0]?.name || 'Будильники'
+	const defaultSub = categories?.[0]?.subcategories?.[0] || 'Стрелочные'
 
 	// Обязательные колонки помечены звёздочкой (*)
 	const sampleRows = [
@@ -307,7 +307,7 @@ export const generateCreateTemplate = async categories => {
 	}
 
 	// Лист 2: Справочник категорий и подкатегорий
-	const catReferenceRows = (props.categories || []).map((c, idx) => ({
+	const catReferenceRows = (categories || []).map((c, idx) => ({
 		'№': idx + 1,
 		'Допустимая категория (копируйте точное название)': c.name,
 		'Допустимые подкатегории': Array.isArray(c.subcategories)

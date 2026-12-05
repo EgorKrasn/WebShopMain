@@ -2,10 +2,6 @@
 import { computed } from 'vue'
 import {
   LayoutGrid,
-  Clock,
-  Package,
-  Truck,
-  Store,
   Building2,
   ShoppingBag,
   X,
@@ -13,6 +9,7 @@ import {
   ChevronsUpDown,
 } from 'lucide-vue-next'
 import { useAdminOrdersFilter } from '../../composables/useAdminOrdersFilter.js'
+import { ACTIVE_ORDER_STATUS_LIST } from '../../utils/orderStatuses.js'
 import AdminOrderCard from './AdminOrderCard.vue'
 import './admin.css'
 
@@ -39,12 +36,15 @@ const {
   resetOrderFilters,
 } = useAdminOrdersFilter(computed(() => props.orders))
 
+
+
 const orderStatusFilters = [
   { value: 'all', label: 'Все активные', icon: LayoutGrid },
-  { value: 'processing', label: 'В обработке', icon: Clock },
-  { value: 'europost_pending', label: 'Уточняется Европочта', icon: Package },
-  { value: 'shipped', label: 'Отправлено', icon: Truck },
-  { value: 'ready_pickup', label: 'Готово к самовывозу', icon: Store },
+  ...ACTIVE_ORDER_STATUS_LIST.map(s => ({
+    value: s.value,
+    label: s.shortLabel,
+    icon: s.icon,
+  })),
 ]
 
 // Проброс событий из карточки

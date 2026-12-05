@@ -1,6 +1,8 @@
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
-import * as XLSX from 'xlsx'
+
+
+
 import { api } from '../services/api.js'
 import {
 	Building2,
@@ -12,7 +14,11 @@ import {
 	X,
 	ArrowUp,
 } from 'lucide-vue-next'
-import { saveWorkbookCrossPlatform, workbookToBlob } from '../utils/excelExport.js'
+import {
+	saveWorkbookCrossPlatform,
+	workbookToBlob,
+	buildCatalogPriceWorkbook,
+} from '../utils/excelExport.js'
 import { usePagination } from '../composables/usePagination.js'
 import ProductCard from './catalog/ProductCard.vue'
 import CatalogPagination from './catalog/CatalogPagination.vue'
@@ -113,35 +119,7 @@ onUnmounted(() => {
 })
 
 // === Экспорт прайса в Excel / Excel price list export ===
-const buildPriceListWorkbook = () => {
-	if (!props.products || props.products.length === 0) return null
-
-	const rows = props.products.map((p) => ({
-		Артикул: p.sku || '',
-		Категория: p.category || '',
-		Наименование: p.name || '',
-		Цвет: p.colorName || '—',
-		Характеристики: p.specs || '',
-		'Оптовая цена (BYN)': Number(p.wholesalePrice || 0),
-		'Мин. партия (шт.)': Number(p.minWholesaleQty || 1),
-		'Остаток на складе (шт.)': Number(p.stock ?? 0),
-		'РРЦ / Розница (BYN)': Number(p.retailPrice || 0),
-	}))
-
-	const worksheet = XLSX.utils.json_to_sheet(rows)
-	const headers = Object.keys(rows[0])
-	worksheet['!cols'] = headers.map((header) => {
-		const maxDataLength = rows.reduce((maxLen, row) => {
-			const cellText = String(row[header] ?? '')
-			return Math.max(maxLen, cellText.length)
-		}, header.length)
-		return { wch: maxDataLength + 4 }
-	})
-
-	const workbook = XLSX.utils.book_new()
-	XLSX.utils.book_append_sheet(workbook, worksheet, 'Прайс-лист Сандринтайм')
-	return workbook
-}
+const buildPriceListWorkbook = () => buildCatalogPriceWorkbook(props.products)
 
 const exportPriceListToExcel = async () => {
 	const workbook = buildPriceListWorkbook()

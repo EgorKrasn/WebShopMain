@@ -14,6 +14,7 @@ import {
 	Check,
 } from 'lucide-vue-next'
 import { formatPrice } from '../../utils/format.js'
+import { getOrderStatusMeta } from '../../utils/orderStatuses.js'
 
 const props = defineProps({
 	order: { type: Object, required: true },
@@ -23,16 +24,7 @@ const props = defineProps({
 
 const emit = defineEmits(['copy-track', 'repeat-order', 'export-excel'])
 
-const STATUS_MAP = {
-	processing: { label: 'В обработке', class: 'status-processing', icon: Clock },
-	europost_pending: { label: 'Уточняется доставка Европочтой', class: 'status-europost', icon: Package },
-	shipped: { label: 'Отправлено Европочтой', class: 'status-shipped', icon: Truck },
-	ready_pickup: { label: 'Готово к самовывозу (ЭКСПОБЕЛ)', class: 'status-ready', icon: Store },
-	completed: { label: 'Выполнено', class: 'status-completed', icon: CheckCircle2 },
-	cancelled: { label: 'Отменён', class: 'status-cancelled', icon: XCircle },
-}
-
-const badge = computed(() => STATUS_MAP[props.order.status] || STATUS_MAP.processing)
+const badge = computed(() => getOrderStatusMeta(props.order.status))
 const trackCode = computed(() => props.order.trackCode || props.order.delivery?.track_code)
 </script>
 
@@ -45,12 +37,18 @@ const trackCode = computed(() => props.order.trackCode || props.order.delivery?.
 			</div>
 			<span
 				class="status-badge"
-				:class="badge.class"
-				style="display: inline-flex; align-items: center; gap: 5px"
+				:style="{
+					backgroundColor: badge.bg,
+					color: badge.color,
+					display: 'inline-flex',
+					alignItems: 'center',
+					gap: '5px',
+				}"
 			>
 				<component :is="badge.icon" :size="13" />
 				<span>{{ badge.label }}</span>
 			</span>
+
 		</div>
 
 		<div class="order-delivery-info">

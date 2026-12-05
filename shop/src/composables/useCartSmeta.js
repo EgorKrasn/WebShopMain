@@ -1,10 +1,14 @@
 import { ref } from 'vue'
-import * as XLSX from 'xlsx'
+import XLSX from 'xlsx-js-style'
 import { api } from '../services/api.js'
 import {
 	saveWorkbookCrossPlatform,
 	workbookToBlob,
 } from '../utils/excelExport.js'
+import {
+	styleDocumentHeaderBlock,
+	styleOrderItemsTable,
+} from '../utils/excelStyles.js'
 
 /**
  * Excel-смета корзины для оптовиков: сборка, скачивание, отправка на email.
@@ -33,7 +37,7 @@ export function useCartSmeta({
 		const today = new Date().toLocaleDateString('ru-RU')
 
 		const sheetRows = [
-			['ПРЕДВАРИТЕЛЬНАЯ СМЕТА ЗАКАЗА', '', '', 'Дата:', today],
+			['ПРЕДВАРИТЕЛЬНАЯ СМЕТА ЗАКАЗА', '', '', 'Дата формирования:', today, ''],
 			[],
 			[
 				'ПОСТАВЩИК:',
@@ -41,6 +45,7 @@ export function useCartSmeta({
 				'',
 				'ПОКУПАТЕЛЬ:',
 				currentUser.value?.name || '—',
+				'',
 			],
 			[
 				'УНП поставщика:',
@@ -48,6 +53,7 @@ export function useCartSmeta({
 				'',
 				'УНП покупателя:',
 				currentUser.value?.unp || '—',
+				'',
 			],
 			[
 				'Юридический адрес:',
@@ -55,6 +61,7 @@ export function useCartSmeta({
 				'',
 				'Контактное лицо:',
 				currentUser.value?.contactName || '—',
+				'',
 			],
 			[
 				'Фактический адрес:',
@@ -62,62 +69,77 @@ export function useCartSmeta({
 				'',
 				'Email:',
 				currentUser.value?.email || '—',
+				'',
 			],
-			['Телефоны:', '+375 (29) 651-19-83, +375 (29) 000-00-00', '', '', ''],
-			[],
 			[
-				'№',
-				'Артикул',
-				'Наименование товара',
-				'Кол-во (шт.)',
-				'Оптовая цена (BYN)',
-				'Сумма (BYN)',
+				'Телефоны:',
+				'+375 (29) 651-19-83, +375 (29) 000-00-00',
+				'',
+				'',
+				'',
+				'',
+				'',
 			],
+			[],
 		]
 
+		const tableHeaderRowIdx = sheetRows.length
+		sheetRows.push([
+			'№',
+			'Артикул',
+			'Наименование товара',
+			'Кол-во (шт.)',
+			'Оптовая цена (BYN)',
+			'Сумма (BYN)',
+		])
+
+		let totalQty = 0
 		items.value.forEach((item, index) => {
 			const qty = Number(item.quantity || 0)
 			const price = Number(getUnitPrice(item) || 0)
+			totalQty += qty
 			sheetRows.push([
 				index + 1,
 				item.sku || '',
 				item.name || '',
 				qty,
-				price,
+				Number(price.toFixed(2)),
 				Number((qty * price).toFixed(2)),
 			])
 		})
 
-		sheetRows.push([])
+		const totalRowIdx = sheetRows.length
 		sheetRows.push([
 			'',
 			'',
+			'ИТОГО ПО СМЕТЕ:',
+			totalQty,
 			'',
-			'',
-			'ИТОГО ПО СМЕТЕ (BYN):',
 			Number(productsTotal.value.toFixed(2)),
 		])
 
 		const worksheet = XLSX.utils.aoa_to_sheet(sheetRows)
 
-		const colCount = 6
-		const colWidths = []
-		for (let c = 0; c < colCount; c++) {
-			let maxLen = 12
-			for (let r = 0; r < sheetRows.length; r++) {
-				const cellVal = sheetRows[r]?.[c]
-				if (cellVal !== undefined && cellVal !== null) {
-					maxLen = Math.max(maxLen, String(cellVal).length)
-				}
-			}
-			colWidths.push({ wch: maxLen + 4 })
-		}
-		worksheet['!cols'] = colWidths
+		styleDocumentHeaderBlock(worksheet, sheetRows, tableHeaderRowIdx, 6)
+		styleOrderItemsTable(worksheet, tableHeaderRowIdx, totalRowIdx)
+
+		worksheet['!cols'] = [
+			{ wch: 20 },
+			{ wch: 26 },
+			{ wch: 44 },
+			{ wch: 18 },
+			{ wch: 24 },
+			{ wch: 18 },
+		]
+		worksheet['!rows'] = sheetRows.map((_, idx) => ({
+			hpt: idx === 0 || idx === tableHeaderRowIdx ? 28 : 22,
+		}))
 
 		const workbook = XLSX.utils.book_new()
 		XLSX.utils.book_append_sheet(workbook, worksheet, 'Смета заказа')
 		return workbook
 	}
+
 
 	const exportToExcel = async () => {
 		const workbook = buildWorkbook()
