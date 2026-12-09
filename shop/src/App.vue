@@ -23,6 +23,8 @@ import OrderSuccessModal from './components/OrderSuccessModal.vue'
 import AboutView from './views/AboutView.vue'
 import CooperationView from './views/CooperationView.vue'
 
+import PrivacyPolicyView from './views/PrivacyPolicyView.vue'
+
 const AdminPanel = defineAsyncComponent(() => import('./components/AdminPanel.vue'))
 
 // === Auth Composable ===
@@ -288,6 +290,11 @@ const goToCooperation = () => {
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
+const goToPrivacy = () => {
+  router.push({ name: 'privacy' })
+  window.scrollTo({ top: 0, behavior: 'smooth' })
+}
+
 watch(searchQuery, (newVal) => {
   if (newVal.trim() && route.name === 'home') {
     router.push({ name: 'catalog' })
@@ -394,6 +401,12 @@ watch(searchQuery, (newVal) => {
           @go-catalog="goToCatalog"
         />
 
+        <PrivacyPolicyView
+          v-else-if="route.name === 'privacy'"
+          @go-catalog="goToCatalog"
+          @go-home="goToHome"
+        />
+
         <ProductCatalog 
           v-else
           :products="allProducts"
@@ -450,13 +463,14 @@ watch(searchQuery, (newVal) => {
       @checkout="handleCheckout"
     />
 
-    <Footer 
-      @select-category="handleSelectCategory"
-      @open-auth="openAuth"
-      @open-cart="isCartOpen = true"
-      @go-about="goToAbout"
-      @go-cooperation="goToCooperation"
-    />
+      <Footer 
+        @select-category="handleSelectCategory"
+        @open-auth="openAuth"
+        @open-cart="isCartOpen = true"
+        @go-about="goToAbout"
+        @go-cooperation="goToCooperation"
+        @go-privacy="goToPrivacy"
+      />
 
 
     <MobileBottomNav

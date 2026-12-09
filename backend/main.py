@@ -25,6 +25,7 @@ from routers.admin import products as admin_products_router
 from routers.admin import tests as admin_tests_router
 from routers.admin import wholesale as admin_wholesale_router
 from routers import seo as seo_router
+from routers import documents as documents_router
 from services.auth_service import hash_password
 
 load_dotenv()
@@ -121,7 +122,7 @@ seed_admin_user()
 # Подключение модульных API-роутеров
 # Register modular API routers
 # ==========================================
-
+app.include_router(documents_router.router)
 app.include_router(auth_router.router)
 app.include_router(products_router.router)
 app.include_router(orders_router.router)

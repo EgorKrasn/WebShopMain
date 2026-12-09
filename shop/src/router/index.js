@@ -10,6 +10,7 @@ const ALLOWED_ADMIN_SECTIONS = [
 	'categories',
 	'bulk',
 	'backup',
+	'privacy',
 ]
 
 
@@ -50,6 +51,11 @@ const router = createRouter({
 		{
 			path: '/:pathMatch(.*)*',
 			redirect: '/',
+		},
+		{
+			path: '/privacy',
+			name: 'privacy',
+			component: EmptyRouteView,
 		},
 	],
 })

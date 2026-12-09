@@ -1,6 +1,6 @@
 <script setup>
-import { ref } from 'vue'
-import { X, ShieldCheck } from 'lucide-vue-next'
+import { ref, watch } from 'vue'
+import { X, ShieldCheck, ExternalLink } from 'lucide-vue-next'
 import { useBackdropClose } from '../composables/useBackdropClose.js'
 
 defineProps({
@@ -12,9 +12,32 @@ defineProps({
 
 const emit = defineEmits(['update:modelValue'])
 
+const API_BASE = (import.meta.env.VITE_API_URL || 'http://127.0.0').replace(/\/api\/?$/, '')
+
 const isPolicyOpen = ref(false)
+const isLoading = ref(false)
+const policyTitle = ref('Политика в отношении обработки персональных данных')
+const policyHtml = ref('')
+
 const { onBackdropMouseDown, onBackdropMouseUp } = useBackdropClose(() => {
   isPolicyOpen.value = false
+})
+
+watch(isPolicyOpen, async (opened) => {
+  if (!opened || policyHtml.value) return
+  isLoading.value = true
+  try {
+    const res = await fetch(`${API_BASE}/api/documents/privacy`)
+    if (res.ok) {
+      const data = await res.json()
+      if (data?.title) policyTitle.value = data.title
+      policyHtml.value = data?.contentHtml || ''
+    }
+  } catch {
+    // Оставляем пустое состояние с кнопкой перехода на /privacy
+  } finally {
+    isLoading.value = false
+  }
 })
 </script>
 
@@ -44,11 +67,11 @@ const { onBackdropMouseDown, onBackdropMouseUp } = useBackdropClose(() => {
         @mousedown.self="onBackdropMouseDown"
         @mouseup.self="onBackdropMouseUp"
       >
-        <div class="policy-modal" role="dialog" aria-modal="true" aria-label="Политика обработки персональных данных">
+        <div class="policy-modal" role="dialog" aria-modal="true" :aria-label="policyTitle">
           <div class="policy-header">
             <div class="policy-title-wrap">
               <ShieldCheck :size="20" color="#A3D2F9" />
-              <h3>Политика обработки персональных данных</h3>
+              <h3>{{ policyTitle }}</h3>
             </div>
             <button type="button" class="policy-close" @click="isPolicyOpen = false" aria-label="Закрыть">
               <X :size="18" />
@@ -56,32 +79,18 @@ const { onBackdropMouseDown, onBackdropMouseUp } = useBackdropClose(() => {
           </div>
 
           <div class="policy-body">
-            <p>
-              <strong>1. Общие положения</strong><br />
-              Настоящая Политика разработана во исполнение требований Закона Республики Беларусь от 07.05.2021 № 99-З
-              «О защите персональных данных» и определяет порядок обработки и защиты персональных данных пользователей
-              интернет-магазина <strong>«СандринТайм» (ООО «Сандринтайм», УНП 690876665)</strong>.
-            </p>
-            <p>
-              <strong>2. Цели обработки персональных данных</strong><br />
-              — регистрация и идентификация пользователя на сайте (розничного покупателя или представителя юридического лица / ИП);<br />
-              — оформление, обработка, комплектация и доставка заказов (в том числе через РУП «Белпочта» / ООО «Европочта» и при самовывозе);<br />
-              — обратная связь с покупателем по вопросам статуса заявки, расчёта доставки и гарантийного обслуживания.
-            </p>
-            <p>
-              <strong>3. Перечень обрабатываемых данных</strong><br />
-              Фамилия, имя, отчество; контактный номер телефона; адрес электронной почты (Email); город и адрес отделения
-              доставки; для юридических лиц и ИП — наименование организации, УНП и юридический адрес.
-            </p>
-            <p>
-              <strong>4. Срок хранения и права субъекта</strong><br />
-              Согласие действует до момента достижения целей обработки либо до его отзыва пользователем. Вы вправе в любое
-              время отозвать согласие, потребовать изменения или удаления своих персональных данных, направив обращение на
-              электронную почту оператора или по контактным телефонам ООО «Сандринтайм».
+            <p v-if="isLoading" class="policy-status">Загрузка текста политики...</p>
+            <div v-else-if="policyHtml" class="policy-dynamic-html" v-html="policyHtml"></div>
+            <p v-else class="policy-status">
+              Полный текст Политики в отношении обработки персональных данных ООО «Сандринтайм» (УНП 690876665) доступен на отдельной странице сайта.
             </p>
           </div>
 
           <div class="policy-footer">
+            <a href="/privacy" target="_blank" rel="noopener" class="btn-full-page">
+              <span>Открыть на отдельной странице</span>
+              <ExternalLink :size="14" />
+            </a>
             <button
               type="button"
               class="btn-accept-policy"
@@ -153,7 +162,7 @@ const { onBackdropMouseDown, onBackdropMouseUp } = useBackdropClose(() => {
 
 .policy-modal {
   width: 100%;
-  max-width: 560px;
+  max-width: 640px;
   max-height: 85vh;
   background-color: #ffffff;
   border-radius: 18px;
@@ -181,7 +190,7 @@ const { onBackdropMouseDown, onBackdropMouseUp } = useBackdropClose(() => {
 }
 
 .policy-title-wrap h3 {
-  font-size: 16px;
+  font-size: 15.5px;
   font-weight: 800;
 }
 
@@ -196,17 +205,43 @@ const { onBackdropMouseDown, onBackdropMouseUp } = useBackdropClose(() => {
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  flex-shrink: 0;
 }
 
 .policy-body {
-  padding: 18px 20px;
+  padding: 18px 22px;
   overflow-y: auto;
+  font-size: 13px;
+  line-height: 1.58;
+  color: #334155;
+}
+
+.policy-status {
+  color: #64748b;
+  text-align: center;
+  padding: 16px 0;
+}
+
+.policy-dynamic-html {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  font-size: 13px;
-  line-height: 1.55;
-  color: #334155;
+  gap: 9px;
+}
+
+.policy-dynamic-html :deep(h2),
+.policy-dynamic-html :deep(h3) {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: #0f172a;
+  margin-top: 6px;
+}
+
+.policy-dynamic-html :deep(ul),
+.policy-dynamic-html :deep(ol) {
+  margin-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
 .policy-footer {
@@ -214,7 +249,24 @@ const { onBackdropMouseDown, onBackdropMouseUp } = useBackdropClose(() => {
   border-top: 1px solid #e2e8f0;
   background-color: #f8fafc;
   display: flex;
-  justify-content: flex-end;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.btn-full-page {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #0284c7;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.btn-full-page:hover {
+  text-decoration: underline;
 }
 
 .btn-accept-policy {

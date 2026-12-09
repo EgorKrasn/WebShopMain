@@ -16,6 +16,7 @@ import AdminProductsTab from './admin/AdminProductsTab.vue'
 import AdminCategoriesTab from './admin/AdminCategoriesTab.vue'
 import AdminBackupTab from './admin/AdminBackupTab.vue'
 import AdminBulkTab from './admin/AdminBulkTab.vue'
+import AdminPrivacyTab from './admin/AdminPrivacyTab.vue'
 
 import { useAdminData } from '../composables/useAdminData.js'
 
@@ -77,7 +78,8 @@ const activeSectionTitle = computed(() => {
     categories: 'Категории и подкатегории',
     archive: 'Архив заявок',
     backup: 'Резервное копирование',
-    bulk: 'Массовые операции'
+    bulk: 'Массовые операции',
+    privacy: 'Политика конфиденциальности (Закон № 99-З)'
   }
   return titles[activeTab.value] || ''
 })
@@ -208,6 +210,12 @@ onMounted(() => {
       :categories-count="allCategories.length"
       :products-count="allProducts.length"
       @restored="handleCatalogRestored"
+      @toast="showToast"
+      @error="setError"
+    />
+
+    <AdminPrivacyTab
+      v-else-if="activeTab === 'privacy'"
       @toast="showToast"
       @error="setError"
     />

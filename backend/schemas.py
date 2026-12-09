@@ -317,3 +317,13 @@ class CategoryUpsertSchema(BaseModel):
     icon: Optional[str] = Field(None, max_length=50)
     subcategories: Optional[List[str]] = None
     sortOrder: Optional[int] = Field(None, ge=0, le=100000)
+
+
+class SiteDocumentUpdateSchema(BaseModel):
+    """
+    Обновление текста юридического документа из админ-панели.
+    Update legal document text from admin panel.
+    """
+    model_config = ConfigDict(extra="forbid")
+    title: str = Field(..., min_length=3, max_length=255)
+    contentHtml: str = Field(..., min_length=10, max_length=200000)

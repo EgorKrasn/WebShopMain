@@ -8,7 +8,8 @@ import {
   Archive,
   FileArchive,
   FileSpreadsheet,
-  Rocket
+  Rocket,
+  ShieldCheck
 } from 'lucide-vue-next'
 
 const props = defineProps({
@@ -107,6 +108,17 @@ const adminSections = computed(() => [
     badge: 'Excel',
     badgeType: 'info',
     meta: 'Импорт / шаблон .XLSX'
+  },
+  {
+  id: 'privacy',
+  group: 'Система и данные',
+  icon: markRaw(ShieldCheck),
+  accent: 'blue',
+  title: 'Политика конфиденциальности',
+  description: 'Загрузка .docx документа и редактирование текста политики обработки персональных данных (Закон № 99-З).',
+  badge: '.DOCX',
+  badgeType: 'info',
+  meta: 'Страница: /privacy'
   },
 ])
 </script>

@@ -129,3 +129,17 @@ class PasswordResetCode(Base):
     used = Column(Boolean, default=False, nullable=False)
     created_at = Column(DateTime, default=datetime.now)
 
+
+class SiteDocument(Base):
+    """
+    Юридические документы сайта (Политика конфиденциальности и др.).
+    Site legal documents (Privacy Policy, etc.).
+    """
+    __tablename__ = "site_documents"
+
+    id = Column(Integer, primary_key=True, index=True)
+    slug = Column(String(64), unique=True, index=True, nullable=False)
+    title = Column(String(255), nullable=False)
+    content_html = Column(Text, nullable=False)
+    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
+
