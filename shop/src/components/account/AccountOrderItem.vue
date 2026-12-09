@@ -85,8 +85,7 @@ const trackCode = computed(() => props.order.trackCode || props.order.delivery?.
 
 			<template v-else>
 				<div class="delivery-line">
-					<strong><Store :size="14" /> Самовывоз:</strong> Рынок «ЭКСПОБЕЛ», пав. 218/219,
-					1 этаж, 4 ряд
+					<strong><Store :size="14" /> Самовывоз:</strong> -
 				</div>
 				<div class="delivery-line">
 					<strong>Получатель:</strong> {{ order.recipient.full_name }} ({{

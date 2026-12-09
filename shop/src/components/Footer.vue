@@ -29,7 +29,7 @@ const scrollToCatalog = (category = '') => {
           </p>
           <div class="delivery-badge">
             <span>📦 Отправка через <strong>Европочту</strong> по РБ</span>
-            <span>🏪 Самовывоз: <strong>рынок «ЭКСПОБЕЛ»</strong></span>
+            <span>🏪 Самовывоз: <strong> - </strong></span>
           </div>
         </div>
 
@@ -64,8 +64,8 @@ const scrollToCatalog = (category = '') => {
           <h3 class="footer-heading">Пункт самовывоза и контакты</h3>
           <ul class="contact-list">
             <li>
-              <span class="contact-label">Место самовывоза (торговый павильон):</span>
-              <span class="contact-value">Рынок «ЭКСПОБЕЛ», пав. 218/219, 1 этаж, 4 ряд</span>
+              <span class="contact-label">Место самовывоза:</span>
+              <span class="contact-value">-</span>
             </li>
             <li>
               <span class="contact-label">Телефоны менеджеров:</span>
@@ -93,7 +93,7 @@ const scrollToCatalog = (category = '') => {
             Зарегистрировано 03.11.2025 (ИМНС по Логойскому району).
           </p>
           <p>
-            Фактический адрес (самовывоз): рынок «ЭКСПОБЕЛ», пав. 218/219, 1 этаж, 4 ряд.
+            Фактический адрес (самовывоз): -
           </p>
         </div>
         <div class="copyright">

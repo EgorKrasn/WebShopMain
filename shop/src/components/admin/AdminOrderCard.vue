@@ -82,7 +82,7 @@ const statusMeta = computed(() => getOrderStatusMeta(props.order.status))
           <template v-else-if="order.delivery.method === 'manager'">
             Опт (обсуждается с менеджером)
           </template>
-          <template v-else>Самовывоз (ЭКСПОБЕЛ, пав. 218/219)</template>
+          <template v-else>Самовывоз - </template>
         </div>
         <div v-if="order.trackCode"><strong>Трек-код:</strong> {{ order.trackCode }}</div>
         <div v-if="order.comment"><strong>Комментарий:</strong> {{ order.comment }}</div>

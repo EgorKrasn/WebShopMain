@@ -164,7 +164,7 @@ const emit = defineEmits(['open-auth', 'open-account', 'go-catalog'])
             </li>
             <li>
               <CheckCircle2 :size="16" class="chk" />
-              <span><strong>Самовывоз в г. Минске:</strong> торговый павильон на рынке «ЭКСПОБЕЛ» (пав. 218/219, 1 этаж, 4 ряд).</span>
+              <span><strong>Самовывоз в г. Минске:</strong> - </span>
             </li>
           </ul>
         </article>

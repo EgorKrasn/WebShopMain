@@ -23,7 +23,9 @@ import { useWholesaleMin } from '../composables/useWholesaleMin.js'
 import { useCartSmeta } from '../composables/useCartSmeta.js'
 import { formatPrice } from '../utils/format.js'
 
-
+// Временное отключение самовывоза (переключить на false для возврата)
+// Temporary pickup disabling (set to false to re-enable)
+const IS_PICKUP_DISABLED = true
 
 const props = defineProps({
   isOpen: {
@@ -111,6 +113,9 @@ watch(
       formError.value = ''
       isWarningModalOpen.value = false
       personalDataConsent.value = false
+      if (IS_PICKUP_DISABLED) {
+        orderForm.deliveryMethod = 'europost'
+      }
       syncUserData()
     }
   }
@@ -126,10 +131,11 @@ const goToCheckout = () => {
 const prepareOrder = () => {
   formError.value = ''
 
-  if (!orderForm.fullName.trim()) {
-    formError.value = isEuropost.value
-      ? 'Укажите Фамилию, Имя и Отчество полностью'
-      : 'Укажите ваше имя'
+  // Защита от выбора отключённого самовывоза через DevTools
+  // Guard against selecting disabled pickup via DevTools
+  if (!isWholesale.value && IS_PICKUP_DISABLED && orderForm.deliveryMethod === 'pickup') {
+    orderForm.deliveryMethod = 'europost'
+    formError.value = 'Самовывоз временно недоступен. Выбрана доставка Европочтой.'
     return
   }
 
@@ -185,7 +191,7 @@ const prepareOrder = () => {
           }
         : {
             method: 'pickup',
-            address: 'Рынок «ЭКСПОБЕЛ», пав. 218/219, 1 этаж, 4 ряд',
+            address: ' - ',
             cost_byn: 0
           },
     payment_method: isWholesale.value ? 'manager' : isEuropost.value ? 'europost_cod' : 'pickup_cod',
@@ -393,25 +399,29 @@ const {
           <!-- Для ФИЗЛИЦ: выбор способа получения (Европочта или Самовывоз) -->
           <div v-else class="form-section">
             <h3 class="section-heading">1. Способ получения заказа</h3>
-            <div class="radio-cards">
-              <label class="radio-card" :class="{ selected: orderForm.deliveryMethod === 'europost' }">
-                <input type="radio" v-model="orderForm.deliveryMethod" value="europost" class="hidden-radio" />
+              <label
+                class="radio-card"
+                :class="{
+                  selected: orderForm.deliveryMethod === 'pickup' && !IS_PICKUP_DISABLED,
+                  disabled: IS_PICKUP_DISABLED
+                }"
+              >
+                <input
+                  type="radio"
+                  v-model="orderForm.deliveryMethod"
+                  value="pickup"
+                  class="hidden-radio"
+                  :disabled="IS_PICKUP_DISABLED"
+                />
                 <div class="radio-info">
-                  <span class="radio-title"><Package :size="15" style="vertical-align: -2px; margin-right: 4px;" /> Европочта (до отделения по РБ)</span>
-                  <span class="radio-desc">Стоимость уточняется менеджером • Оплата при получении</span>
+                  <span class="radio-title">
+                    <Store :size="15" style="vertical-align: -2px; margin-right: 4px;" /> Самовывоз
+                    <span v-if="IS_PICKUP_DISABLED" class="radio-badge-disabled">Временно недоступно</span>
+                  </span>
+                  <span class="radio-desc"> - </span>
                 </div>
-                <span class="radio-check">{{ orderForm.deliveryMethod === 'europost' ? '●' : '○' }}</span>
+                <span class="radio-check">{{ orderForm.deliveryMethod === 'pickup' && !IS_PICKUP_DISABLED ? '●' : '○' }}</span>
               </label>
-
-              <label class="radio-card" :class="{ selected: orderForm.deliveryMethod === 'pickup' }">
-                <input type="radio" v-model="orderForm.deliveryMethod" value="pickup" class="hidden-radio" />
-                <div class="radio-info">
-                  <span class="radio-title"><Store :size="15" style="vertical-align: -2px; margin-right: 4px;" /> Самовывоз</span>
-                  <span class="radio-desc">Рынок «ЭКСПОБЕЛ», пав. 218/219, 1 этаж, 4 ряд • Бесплатно</span>
-                </div>
-                <span class="radio-check">{{ orderForm.deliveryMethod === 'pickup' ? '●' : '○' }}</span>
-              </label>
-            </div>
           </div>
 
           <!-- Предупреждение в форме только для физлиц при выборе Европочты -->
@@ -1075,6 +1085,32 @@ const {
   to {
     transform: rotate(360deg);
   }
+}
+
+.radio-card.disabled {
+  opacity: 0.55;
+  background-color: #f1f5f9;
+  border-color: #e2e8f0;
+  cursor: not-allowed;
+  pointer-events: none;
+  user-select: none;
+}
+
+.radio-card.disabled .radio-check {
+  color: #94a3b8;
+}
+
+.radio-badge-disabled {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background-color: #fef3c7;
+  border: 1px solid #f59e0b;
+  color: #92400e;
+  font-size: 10px;
+  font-weight: 700;
+  vertical-align: 1px;
 }
 
 </style>

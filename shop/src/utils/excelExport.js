@@ -87,7 +87,7 @@ export async function exportAdminOrderToExcel(order) {
 		? `${order.companyName || 'Юрлицо'} (${order.recipient?.full_name || '—'})`
 		: order.recipient?.full_name || 'Розничный покупатель'
 
-	let deliveryText = 'Самовывоз (ТРЦ «Экспобел», пав. 218/219)'
+	let deliveryText = 'Самовывоз -'
 	if (order.delivery?.method === 'europost') {
 		deliveryText = `Европочта: г. ${order.delivery.city || '—'}, ${order.delivery.office || '—'}`
 	} else if (order.delivery?.method === 'manager') {
@@ -124,7 +124,7 @@ export async function exportAdminOrderToExcel(order) {
 		],
 		[
 			'Точка продаж:',
-			'Минский р-н, ТРЦ «Экспобел», пав. 218/219',
+			' - ',
 			'',
 			'Способ доставки:',
 			deliveryText,
@@ -369,7 +369,7 @@ export async function exportAccountOrderToExcel(order, user) {
 		],
 		[
 			'Фактический адрес:',
-			'Минский р-н, пересечение Логойского тракта и МКАД, ТРЦ «Экспобел», пав. 218/219',
+			' - ',
 			'',
 			'Телефон покупателя:',
 			order.recipient?.phone || '—',

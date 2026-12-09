@@ -250,7 +250,7 @@ const { hourDeg, minuteDeg, secondDeg, digitalTime } = useAnimatedClock()
           <ul class="about-checklist">
             <li>
               <span class="check-badge"><Check :size="14" :stroke-width="3" /></span>
-              <span>Собственный торговый павильон в Минске (рынок «ЭКСПОБЕЛ») и резервирование на складе</span>
+              <span> - </span>
             </li>
             <li>
               <span class="check-badge"><Check :size="14" :stroke-width="3" /></span>

@@ -99,7 +99,6 @@ const selectCategory = (categoryName, subcategoryName = '') => {
       
       <!-- 1. Логотип (возвращает на приветственную страницу) -->
       <a href="/" class="logo-slot" @click.prevent="clearSearch(); closeCatalog(); emit('go-home')">
-        <div class="logo-placeholder">LOGO</div>
         <span class="brand-name">Сандрин<span class="brand-accent">Тайм</span></span>
       </a>
 
@@ -411,18 +410,6 @@ const selectCategory = (categoryName, subcategoryName = '') => {
   text-decoration: none;
 color: inherit;
 flex-shrink: 0;
-}
-.logo-placeholder {
-width: 42px;
-height: 42px;
-border: 2px dashed #A3D2F9;
-border-radius: 10px;
-display: flex;
-align-items: center;
-justify-content: center;
-font-size: 11px;
-font-weight: 700;
-color: #A3D2F9;
 }
 .brand-name {
 font-size: 20px;
@@ -859,13 +846,6 @@ padding: 0 14px;
 
   .logo-slot {
     justify-content: center;
-  }
-
-  .logo-placeholder {
-    width: 34px;
-    height: 34px;
-    font-size: 9.5px;
-    border-radius: 8px;
   }
 
   .brand-name {

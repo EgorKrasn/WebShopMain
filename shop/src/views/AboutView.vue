@@ -60,7 +60,7 @@ const emit = defineEmits(['go-catalog', 'go-cooperation', 'open-auth'])
             <span class="adv-num">01</span>
             <div>
               <h3>Собственная торговая точка</h3>
-              <p>Есть стационарный торговый павильон в Минске (рынок «ЭКСПОБЕЛ»), где можно вживую ознакомиться с ассортиментом.</p>
+              <p> - </p>
             </div>
           </article>
 
@@ -140,7 +140,7 @@ const emit = defineEmits(['go-catalog', 'go-cooperation', 'open-auth'])
               <MapPin :size="18" class="row-ico" />
               <div>
                 <strong>Торговый павильон (самовывоз):</strong>
-                <p>г. Минск, рынок «ЭКСПОБЕЛ», пав. 218/219, 1 этаж, 4 ряд</p>
+                <p> - </p>
               </div>
             </div>
 
