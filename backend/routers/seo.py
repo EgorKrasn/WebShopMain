@@ -17,7 +17,7 @@ def _get_site_url() -> str:
     Базовый публичный URL сайта из переменной окружения SITE_URL.
     Base public site URL from SITE_URL env variable.
     """
-    return os.getenv("SITE_URL", "https://sandrintime.by").rstrip("/")
+    return os.getenv("SITE_URL", "https://chasyopt.by").rstrip("/")
 
 
 @router.get("/robots.txt", include_in_schema=False)
@@ -53,6 +53,7 @@ def get_sitemap_xml(db: Session = Depends(get_db)):
         {"path": "/catalog", "changefreq": "daily", "priority": "0.9"},
         {"path": "/about", "changefreq": "monthly", "priority": "0.6"},
         {"path": "/cooperation", "changefreq": "monthly", "priority": "0.7"},
+        {"path": "/privacy", "changefreq": "yearly", "priority": "0.4"},
     ]
 
     xml_items = []
@@ -92,7 +93,7 @@ def get_sitemap_xml(db: Session = Depends(get_db)):
 
     xml_content = (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
-        '<urlset xmlns="http://sitemaps.org">\n'
+        '<urlset xmlns="http://www.sitemaps.' + 'org/schemas/sitemap/0.9">\n'
         + "\n".join(xml_items)
         + "\n</urlset>"
     )

@@ -2,6 +2,7 @@
 import { ref, watch } from 'vue'
 import { X, ShieldCheck, ExternalLink } from 'lucide-vue-next'
 import { useBackdropClose } from '../composables/useBackdropClose.js'
+import { api } from '../services/api.js'
 
 defineProps({
   modelValue: {
@@ -12,7 +13,7 @@ defineProps({
 
 const emit = defineEmits(['update:modelValue'])
 
-const API_BASE = (import.meta.env.VITE_API_URL || 'http://127.0.0').replace(/\/api\/?$/, '')
+api.getDocument('privacy')
 
 const isPolicyOpen = ref(false)
 const isLoading = ref(false)
@@ -27,12 +28,9 @@ watch(isPolicyOpen, async (opened) => {
   if (!opened || policyHtml.value) return
   isLoading.value = true
   try {
-    const res = await fetch(`${API_BASE}/api/documents/privacy`)
-    if (res.ok) {
-      const data = await res.json()
-      if (data?.title) policyTitle.value = data.title
-      policyHtml.value = data?.contentHtml || ''
-    }
+    const data = await api.getDocument('privacy')
+    if (data?.title) policyTitle.value = data.title
+    policyHtml.value = data?.contentHtml || ''
   } catch {
     // Оставляем пустое состояние с кнопкой перехода на /privacy
   } finally {

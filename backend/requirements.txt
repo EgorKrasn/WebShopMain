@@ -9,3 +9,4 @@ PyJWT
 slowapi
 python-dotenv
 Pillow
+a2wsgi

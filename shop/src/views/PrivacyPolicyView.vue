@@ -1,10 +1,11 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { ShieldCheck, ArrowLeft, Calendar, FileText } from 'lucide-vue-next'
+import { api } from '../services/api.js'
 
 const emit = defineEmits(['go-catalog', 'go-home'])
 
-const API_BASE = (import.meta.env.VITE_API_URL || 'http://127.0.0').replace(/\/api\/?$/, '')
+api.getDocument('privacy')
 
 const isLoading = ref(true)
 const title = ref('Политика в отношении обработки персональных данных')
@@ -27,11 +28,7 @@ const fetchPrivacyPolicy = async () => {
   isLoading.value = true
   loadError.value = ''
   try {
-    const res = await fetch(`${API_BASE}/api/documents/privacy`)
-    if (!res.ok) {
-      throw new Error('Не удалось загрузить документ')
-    }
-    const data = await res.json()
+    const data = await api.getDocument('privacy')
     if (data?.title) title.value = data.title
     contentHtml.value = data?.contentHtml || ''
     updatedAt.value = data?.updatedAt || null

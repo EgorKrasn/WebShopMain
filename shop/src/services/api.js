@@ -300,4 +300,18 @@ export const api = {
 			method: 'POST',
 		})
 	},
+	getDocument(slug) {
+		return request(`/documents/${slug}`)
+	},
+	adminUpdateDocument(slug, payload) {
+		return request(`/admin/documents/${slug}`, {
+			method: 'PUT',
+			body: JSON.stringify(payload),
+		})
+	},
+	adminUploadDocumentDocx(slug, file) {
+		const formData = new FormData()
+		formData.append('file', file)
+		return requestFormData(`/admin/documents/${slug}/upload-docx`, formData)
+	},
 }
