@@ -75,7 +75,7 @@ const scrollToCatalog = (category = '') => {
             </li>
             <li>
               <span class="contact-label">Электронная почта:</span>
-              <a href="mailto:vatava67@mail.ru" class="contact-link">vatava67@mail.ru</a>
+              <a href="mailto:sandrintime@mail.ru" class="contact-link">sandrintime@mail.ru</a>
             </li>
           </ul>
         </div>

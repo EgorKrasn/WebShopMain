@@ -17,10 +17,11 @@ def _get_site_url() -> str:
     Базовый публичный URL сайта из переменной окружения SITE_URL.
     Base public site URL from SITE_URL env variable.
     """
-    return os.getenv("SITE_URL", "https://chasyopt.by").rstrip("/")
+    return os.getenv("SITE_URL", "https://sandrintime.by").rstrip("/")
 
 
 @router.get("/robots.txt", include_in_schema=False)
+@router.get("/api/robots.txt", include_in_schema=False)
 def get_robots_txt():
     """
     Отдаёт robots.txt для поисковых систем (Яндекс, Google).
@@ -40,6 +41,7 @@ def get_robots_txt():
 
 
 @router.get("/sitemap.xml", include_in_schema=False)
+@router.get("/api/sitemap.xml", include_in_schema=False)
 def get_sitemap_xml(db: Session = Depends(get_db)):
     """
     Динамическая генерация sitemap.xml по статическим страницам и активным товарам.
@@ -62,7 +64,6 @@ def get_sitemap_xml(db: Session = Depends(get_db)):
         xml_items.append(
             "  <url>\n"
             f"    <loc>{loc}</loc>\n"
-            f"    <lastmod>{today_iso}</lastmod>\n"
             f"    <changefreq>{page['changefreq']}</changefreq>\n"
             f"    <priority>{page['priority']}</priority>\n"
             "  </url>"
@@ -86,8 +87,8 @@ def get_sitemap_xml(db: Session = Depends(get_db)):
             "  <url>\n"
             f"    <loc>{loc}</loc>\n"
             f"    <lastmod>{today_iso}</lastmod>\n"
-            "    <changefreq>weekly</changefreq>\n"
-            "    <priority>0.8</priority>\n"
+            f"    <changefreq>weekly</changefreq>\n"
+            f"    <priority>0.8</priority>\n"
             "  </url>"
         )
 

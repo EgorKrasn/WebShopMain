@@ -105,7 +105,7 @@ def create_order(
     elif effective_delivery_method == "manager":
         delivery_text = "Опт (обсуждается с менеджером)"
     else:
-        delivery_text = "Самовывоз (ЭКСПОБЕЛ, пав. 218/219)"
+        delivery_text = "Самовывоз - "
 
     order_items_snapshot = [
         {"sku": i.sku, "name": i.name, "quantity": i.quantity, "unit_price": i.unit_price}

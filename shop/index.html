@@ -1,28 +1,40 @@
 <!DOCTYPE html>
 <html lang="ru">
   <head>
-    <title>СандринТайм — интернет-магазин часов и интерьерной электроники в Беларуси</title>
-    <meta
-      name="description"
-      content="Наручные, настенные и настольные часы, будильники, метеостанции и интерьерная электроника. Розница и оптовые поставки для юрлиц по всей Беларуси."
-    />
+    <title>СандринТайм — наручные, настенные и настольные часы (Розница и Опт)</title>
+    <meta name="description" content="Официальный поставщик часов в Республике Беларусь. Наручные, настенные, настольные часы и будильники оптом и в розницу с доставкой по РБ." />
 
-    <!-- Open Graph / Мессенджеры и соцсети -->
-    <meta property="og:type" content="website" />
     <meta property="og:site_name" content="СандринТайм" />
+    <meta property="og:title" content="СандринТайм — часы и будильники (Розница и Опт)" />
+    <meta property="og:description" content="Официальный поставщик в Республике Беларусь. Наручные, настенные, настольные часы и будильники с доставкой по всей стране." />
+    <meta property="og:url" content="https://sandrintime.by" />
+    <meta property="og:type" content="website" />
     <meta property="og:locale" content="ru_BY" />
-    <meta
-      property="og:title"
-      content="СандринТайм — часы и интерьерная электроника (Розница и Опт)"
-    />
-    <meta
-      property="og:description"
-      content="Официальный поставщик в Республике Беларусь. Наручные, настенные, настольные часы и метеостанции с доставкой по РБ и самовывозом в Минске."
-    />
+
+    <!-- Канонический адрес и правила индексации для крупных превью -->
+    <link rel="canonical" href="https://sandrintime.by" />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+    <meta name="theme-color" content="#0f172a" />
+
+    <!-- Региональная и языковая привязка (Беларусь) -->
+    <meta property="og:locale" content="ru_BY" />
+    <meta name="geo.region" content="BY-HM" />
+    <meta name="geo.placename" content="Минск" />
+
+    <!-- Карточка превью с изображением для Telegram, Viber и соцсетей -->
+    <meta property="og:image" content="https://sandrintime.by" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="СандринТайм — часы и будильники (Розница и Опт)" />
+    <meta name="twitter:description" content="Официальный поставщик часов в Республике Беларусь. Наручные, настенные, настольные часы и будильники с доставкой по РБ." />
+    <meta name="twitter:image" content="https://sandrintime.by" />
+
     <meta name="twitter:card" content="summary_large_image" />
 
     <meta charset="UTF-8">
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/favicon.png" />
+
+    
 
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -31,5 +43,23 @@
   <body>
     <div id="app"></div>
     <script type="module" src="/src/main.js"></script>
+    <!-- Микроразметка Schema.org для расширенного сниппета в поиске -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "Store",
+      "name": "СандринТайм",
+      "legalName": "ООО «Сандринтайм»",
+      "url": "https://sandrintime.by",
+      "logo": "https://sandrintime.by",
+      "description": "Оптовая и розничная продажа наручных, настенных, настольных часов и будильников в Республике Беларусь.",
+      "address": {
+        "@type": "PostalAddress",
+        "addressCountry": "BY",
+        "addressLocality": "Минск"
+      },
+      "priceRange": "BYN"
+    }
+    </script>
   </body>
 </html>

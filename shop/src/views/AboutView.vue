@@ -159,7 +159,7 @@ const emit = defineEmits(['go-catalog', 'go-cooperation', 'open-auth'])
               <Mail :size="18" class="row-ico" />
               <div>
                 <strong>Электронная почта:</strong>
-                <p><a href="mailto:vatava67@mail.ru">vatava67@mail.ru</a></p>
+                <p><a href="mailto:sandrintime@mail.ru">sandrintime@mail.ru</a></p>
               </div>
             </div>
           </div>

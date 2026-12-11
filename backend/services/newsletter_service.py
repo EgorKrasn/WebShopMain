@@ -53,7 +53,7 @@ def send_bulk_wholesale_emails(
             <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 18px 0;" />
             <p style="color: #475569; font-size: 13px; margin: 0;">
               С уважением, отдел оптовых продаж <strong>ООО «Сандринтайм»</strong><br>
-              Тел.: +375 (29) 651-19-83 • Минский р-н, ТРЦ «Экспобел», пав. 218/219
+              Тел.: +375 (29) 651-19-83 
             </p>
           </div>
         </div>
