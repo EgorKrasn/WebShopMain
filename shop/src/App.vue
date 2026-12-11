@@ -1,7 +1,7 @@
 <script setup>
 import { watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ref, computed, onMounted, defineAsyncComponent } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { api } from './services/api.js'
 import { useAuth } from './composables/useAuth.js'
 import { useCart } from './composables/useCart.js'
@@ -25,7 +25,8 @@ import CooperationView from './views/CooperationView.vue'
 
 import PrivacyPolicyView from './views/PrivacyPolicyView.vue'
 
-const AdminPanel = defineAsyncComponent(() => import('./components/AdminPanel.vue'))
+import AdminPanel from './components/AdminPanel.vue'
+
 
 // === Auth Composable ===
 const {
