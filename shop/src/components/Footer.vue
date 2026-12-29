@@ -110,7 +110,7 @@ const scrollToCatalog = (category = '') => {
             </li>
             <li>
               <span class="contact-label">Электронная почта:</span>
-              <a href="mailto:info@sandrintime.by" class="contact-link">info@sandrintime.by</a>
+              <a href="mailto:manager@sandrintime.by" class="contact-link">manager@sandrintime.by</a>
             </li>
           </ul>
         </div>
