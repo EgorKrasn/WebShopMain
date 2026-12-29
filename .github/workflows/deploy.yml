@@ -1,0 +1,81 @@
+name: Deploy to Hostfly
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # ---------- Сборка фронтенда (pnpm) ----------
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          # Замените на вашу версию из `pnpm -v` (или удалите строку, если в shop/package.json есть поле packageManager)
+          version: 10
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+          cache-dependency-path: shop/pnpm-lock.yaml
+
+      - name: Install dependencies & build frontend
+        working-directory: shop
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+
+      # ---------- Настройка SSH ----------
+      - name: Setup SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -p ${{ secrets.SSH_PORT }} -H ${{ secrets.SSH_HOST }} >> ~/.ssh/known_hosts
+
+      # ---------- Деплой бэкенда ----------
+      - name: Deploy backend
+        run: |
+          rsync -avz --no-perms --no-owner --no-group \
+            -e "ssh -p ${{ secrets.SSH_PORT }} -i ~/.ssh/deploy_key" \
+            --exclude='.env' \
+            --exclude='*.db' \
+            --exclude='*.sqlite3' \
+            --exclude='uploads/' \
+            --exclude='venv/' \
+            --exclude='.venv/' \
+            --exclude='__pycache__/' \
+            --exclude='tmp/' \
+            --exclude='*.log' \
+            --exclude='.git/' \
+            --exclude='.github/' \
+            ./backend/ \
+            ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:/home/sandrint/backend/
+
+      # ---------- Деплой фронтенда ----------
+      - name: Deploy frontend
+        run: |
+          rsync -avz --no-perms --no-owner --no-group \
+            -e "ssh -p ${{ secrets.SSH_PORT }} -i ~/.ssh/deploy_key" \
+            --exclude='.htaccess' \
+            --exclude='robots.txt' \
+            --exclude='sitemap.xml' \
+            --exclude='favicon.png' \
+            --exclude='uploads' \
+            ./shop/dist/ \
+            ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:/home/sandrint/public_html/
+
+      # ---------- Перезапуск Passenger ----------
+      - name: Restart backend
+        run: |
+          ssh -p ${{ secrets.SSH_PORT }} -i ~/.ssh/deploy_key \
+            ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} \
+            "mkdir -p /home/sandrint/backend/tmp && touch /home/sandrint/backend/tmp/restart.txt"
