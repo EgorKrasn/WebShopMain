@@ -217,7 +217,7 @@ export function buildWholesalePriceBlob(products = []) {
 			new Date().toLocaleDateString('ru-RU'),
 			'',
 			'Тел. оптового отдела:',
-			'+375 (29) 651-19-83',
+			'+375 29 989 1024',
 			'',
 		],
 		[],
@@ -347,7 +347,14 @@ export async function exportAccountOrderToExcel(order, user) {
 	if (!user || user.role !== 'wholesale') return
 
 	const sheetRows = [
-		['ЗАЯВКА ПОКУПАТЕЛЯ №', order.number, '', 'Дата оформления:', order.createdAt, ''],
+		[
+			'ЗАЯВКА ПОКУПАТЕЛЯ №',
+			order.number,
+			'',
+			'Дата оформления:',
+			order.createdAt,
+			'',
+		],
 		[
 			'Статус заявки:',
 			getOrderStatusMeta(order.status).label,
@@ -358,7 +365,14 @@ export async function exportAccountOrderToExcel(order, user) {
 		],
 		[],
 		['ПОСТАВЩИК:', 'ООО «Сандринтайм»', '', 'ПОКУПАТЕЛЬ:', user.name, ''],
-		['УНП поставщика:', '690876665', '', 'УНП покупателя:', user.unp || '—', ''],
+		[
+			'УНП поставщика:',
+			'690876665',
+			'',
+			'УНП покупателя:',
+			user.unp || '—',
+			'',
+		],
 		[
 			'Юридический адрес:',
 			'223053, Минский р-н, Боровлянский с/с, д. Боровая, д. 7, ком. 1',
@@ -375,7 +389,7 @@ export async function exportAccountOrderToExcel(order, user) {
 			order.recipient?.phone || '—',
 			'',
 		],
-		['Телефоны:', '+375 (29) 651-19-83, +375 (29) 000-00-00', '', '', '', '', ''],
+		['Телефоны:', '+375 29 989 1024, +375 (29) 000-00-00', '', '', '', '', ''],
 		[],
 	]
 

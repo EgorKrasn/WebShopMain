@@ -465,6 +465,7 @@ watch(searchQuery, (newVal) => {
     />
 
       <Footer 
+        :categories="categories"
         @select-category="handleSelectCategory"
         @open-auth="openAuth"
         @open-cart="isCartOpen = true"

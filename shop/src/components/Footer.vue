@@ -1,8 +1,35 @@
 <script setup>
-const emit = defineEmits(['select-category', 'open-auth', 'open-cart', 'go-about', 'go-cooperation', 'go-privacy'])
+import { computed } from 'vue'
 
+const props = defineProps({
+  categories: {
+    type: Array,
+    default: () => [],
+  },
+})
+
+const emit = defineEmits([
+  'select-category',
+  'open-auth',
+  'open-cart',
+  'go-about',
+  'go-cooperation',
+  'go-privacy',
+])
 
 const currentYear = new Date().getFullYear()
+
+// Реальные категории из API, с безопасным fallback
+// Real API categories with safe fallback
+const catalogLinks = computed(() => {
+  if (Array.isArray(props.categories) && props.categories.length > 0) {
+    return props.categories
+      .slice(0, 5)
+      .map((cat) => cat?.name)
+      .filter(Boolean)
+  }
+  return ['Наручные часы', 'Настенные часы', 'Настольные часы', 'Будильники']
+})
 
 const scrollToCatalog = (category = '') => {
   emit('select-category', category)
@@ -25,11 +52,11 @@ const scrollToCatalog = (category = '') => {
             <span class="brand-title">Сандрин<span class="brand-accent">Тайм</span></span>
           </div>
           <p class="footer-about">
-            Оптово-розничная продажа наручных, настенных, настольных и умных часов с доставкой по всей Республике Беларусь.
+            Оптово-розничная продажа наручных, настенных, настольных часов и будильников с доставкой по всей Республике Беларусь.
           </p>
           <div class="delivery-badge">
-            <span>📦 Отправка через <strong>Европочту</strong> по РБ</span>
-            <span>🏪 Самовывоз: <strong> - </strong></span>
+            <span>📦 Доставка по РБ: <strong>Европочта</strong> и транспортные компании</span>
+            <span>🤝 Опт: <strong>юрлица и ИП по УНП</strong></span>
           </div>
         </div>
 
@@ -37,11 +64,15 @@ const scrollToCatalog = (category = '') => {
         <div class="footer-col">
           <h3 class="footer-heading">Каталог</h3>
           <ul class="footer-links">
-            <li><a href="#catalog" @click.prevent="scrollToCatalog('')">Все модели часов</a></li>
-            <li><a href="#catalog" @click.prevent="scrollToCatalog('Наручные часы')">Наручные часы</a></li>
-            <li><a href="#catalog" @click.prevent="scrollToCatalog('Интерьерные и настенные')">Интерьерные и настенные</a></li>
-            <li><a href="#catalog" @click.prevent="scrollToCatalog('Умные часы и браслеты')">Умные часы и браслеты</a></li>
-            <li><a href="#catalog" @click.prevent="scrollToCatalog('Оптовые подборки и боксы')">Оптовые подборки и боксы</a></li>
+            <li><a href="/catalog" @click.prevent="scrollToCatalog('')">Все модели часов</a></li>
+            <li v-for="catName in catalogLinks" :key="catName">
+              <a href="/catalog" @click.prevent="scrollToCatalog(catName)">{{ catName }}</a>
+            </li>
+            <li>
+              <a href="/cooperation" @click.prevent="emit('go-cooperation')">
+                Часы оптом в Беларуси — цены и условия
+              </a>
+            </li>
           </ul>
         </div>
 
@@ -50,23 +81,27 @@ const scrollToCatalog = (category = '') => {
           <h3 class="footer-heading">Покупателям</h3>
           <ul class="footer-links">
             <li><a href="/about" @click.prevent="emit('go-about')">О компании ООО «Сандринтайм»</a></li>
-            <li><a href="/cooperation" @click.prevent="emit('go-cooperation')">Условия сотрудничества (Опт и Розница)</a></li>
+            <li>
+              <a href="/cooperation" @click.prevent="emit('go-cooperation')">
+                Часы оптом в Беларуси — условия сотрудничества
+              </a>
+            </li>
             <li><a href="/privacy" @click.prevent="emit('go-privacy')">Политика обработки персональных данных</a></li>
 
             <li><button type="button" class="footer-link-btn" @click="emit('open-auth', 'register')">Регистрация юрлица / ИП (по УНП)</button></li>
             <li><button type="button" class="footer-link-btn" @click="emit('open-auth', 'login')">Вход в личный кабинет</button></li>
             <li><button type="button" class="footer-link-btn" @click="emit('open-cart')">Корзина и оформление заявки</button></li>
-            <li class="info-note">Оплата при получении в отделении Европочты (по паспорту) или на точке самовывоза.</li>
+            <li class="info-note">Оплата при получении в отделении Европочты (по паспорту) или по согласованию с менеджером.</li>
           </ul>
         </div>
 
         <!-- Колонка 4: Фактический адрес самовывоза и контакты -->
         <div class="footer-col">
-          <h3 class="footer-heading">Пункт самовывоза и контакты</h3>
+          <h3 class="footer-heading">Контакты и доставка</h3>
           <ul class="contact-list">
             <li>
-              <span class="contact-label">Место самовывоза:</span>
-              <span class="contact-value">-</span>
+              <span class="contact-label">Доставка:</span>
+              <span class="contact-value">по всей Республике Беларусь</span>
             </li>
             <li>
               <span class="contact-label">Телефоны менеджеров:</span>
@@ -75,7 +110,7 @@ const scrollToCatalog = (category = '') => {
             </li>
             <li>
               <span class="contact-label">Электронная почта:</span>
-              <a href="mailto:sandrintime@mail.ru" class="contact-link">sandrintime@mail.ru</a>
+              <a href="mailto:info@sandrintime.by" class="contact-link">info@sandrintime.by</a>
             </li>
           </ul>
         </div>
@@ -94,7 +129,7 @@ const scrollToCatalog = (category = '') => {
             Зарегистрировано 03.11.2025 (ИМНС по Логойскому району).
           </p>
           <p>
-            Фактический адрес (самовывоз): -
+            Доставка: по всей Республике Беларусь (Европочта, транспортные компании). Условия получения партии согласовываются с менеджером.
           </p>
         </div>
         <div class="copyright">

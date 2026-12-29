@@ -1,4 +1,4 @@
-import base64
+
 import os
 import sys
 import traceback
@@ -13,6 +13,7 @@ from main import app
 _mangum_handler = Mangum(app, lifespan="off")
 
 def application(environ, start_response):
+    import base64
     try:
         path = environ.get("PATH_INFO", "")
         if not path.startswith("/api") and path not in ("/robots.txt", "/sitemap.xml") and not path.startswith("/uploads"):

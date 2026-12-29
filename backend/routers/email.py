@@ -5,14 +5,14 @@ from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Re
 import email_service
 import models
 import security
-from rate_limit import limiter
+#from rate_limit import limiter
 from utils.excel import MAX_EXCEL_EMAIL_BYTES, XLSX_ZIP_SIGNATURE
 
 router = APIRouter(prefix="/api/email", tags=["email"])
 
 
 @router.post("/send-excel")
-@limiter.limit("5/10minute")
+#@limiter.limit("5/10minute")
 async def send_excel_to_user_email(
     request: Request,
     background_tasks: BackgroundTasks,

@@ -6,7 +6,7 @@ import models
 import schemas
 import security
 from database import get_db
-from rate_limit import limiter
+#from rate_limit import limiter
 from services.document_service import get_document_by_slug, upsert_document
 from utils.docx_parser import DocxParseError, MAX_DOCX_UPLOAD_BYTES, parse_docx_to_safe_html
 
@@ -59,7 +59,7 @@ def update_admin_document(
 
 
 @router.post("/api/admin/documents/{slug}/upload-docx")
-@limiter.limit("20/minute")
+#@limiter.limit("20/minute")
 async def upload_document_docx(
     request: Request,
     slug: str,

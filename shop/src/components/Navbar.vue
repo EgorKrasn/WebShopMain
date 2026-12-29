@@ -104,47 +104,47 @@ const selectCategory = (categoryName, subcategoryName = '') => {
 
 
       <!-- Навигация по центру шапки для ПК -->
-      <nav class="desktop-nav" aria-label="Основная навигация">
-        <button
-          type="button"
+        <nav class="desktop-nav" aria-label="Основная навигация">
+        <a
+          href="/"
           class="nav-pill"
           :class="{ active: $route.name === 'home' }"
-          @click="clearSearch(); emit('go-home')"
+          @click.prevent="clearSearch(); emit('go-home')"
         >
           <Home :size="16" :stroke-width="2.2" />
           <span>Главная</span>
-        </button>
+        </a>
 
-        <button
-          type="button"
+        <a
+          href="/catalog"
           class="nav-pill"
           :class="{ active: $route.name === 'catalog' || $route.name === 'product' }"
-          @click="emit('go-catalog')"
+          @click.prevent="emit('go-catalog')"
         >
           <Watch :size="16" :stroke-width="2.2" />
           <span>Каталог</span>
-        </button>
+        </a>
 
-        <button
-          type="button"
+        <a
+          href="/about"
           class="nav-pill"
           :class="{ active: $route.name === 'about' }"
-          @click="emit('go-about')"
+          @click.prevent="emit('go-about')"
         >
           <Info :size="16" :stroke-width="2.2" />
           <span>О нас</span>
-        </button>
+        </a>
 
-        <button
-          type="button"
+        <a
+          href="/cooperation"
           class="nav-pill"
           :class="{ active: $route.name === 'cooperation' }"
-          @click="emit('go-cooperation')"
+          title="Часы оптом в Беларуси — условия сотрудничества"
+          @click.prevent="emit('go-cooperation')"
         >
           <Handshake :size="16" :stroke-width="2.2" />
-          <span>Сотрудничество</span>
-        </button>
-
+          <span>Часы опт</span>
+        </a>
 
         <button
           v-if="!currentUser"
@@ -166,7 +166,6 @@ const selectCategory = (categoryName, subcategoryName = '') => {
           <span>Мои заявки</span>
         </button>
       </nav>
-
 
 
 
@@ -313,7 +312,7 @@ const selectCategory = (categoryName, subcategoryName = '') => {
             @click="closeCatalog(); emit('go-cooperation')"
           >
             <span class="cat-icon"><Handshake :size="18" /></span>
-            <span class="cat-name">Условия сотрудничества</span>
+            <span class="cat-name">Часы оптом — Условия сотрудничества</span>
             <ChevronRight :size="16" class="cat-arrow" />
           </li>
         </ul>
@@ -918,6 +917,7 @@ padding: 0 14px;
   gap: 6px;
   white-space: nowrap;
   transition: all 0.18s ease;
+  text-decoration: none;
 }
 
 .nav-pill:hover {

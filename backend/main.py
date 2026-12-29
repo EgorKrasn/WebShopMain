@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 import models
 import security
 from database import engine, get_db, SessionLocal
-from rate_limit import limiter
+#from rate_limit import limiter
 from routers import auth as auth_router
 from routers import email as email_router
 from routers import orders as orders_router
@@ -57,7 +57,7 @@ app = FastAPI(
     redoc_url=None if is_prod else "/redoc",
     openapi_url=None if is_prod else "/openapi.json",
 )
-app.state.limiter = limiter
+#app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 UPLOAD_DIR = os.path.join(os.path.dirname(__file__), "uploads")
@@ -108,7 +108,7 @@ def seed_admin_user():
                 email=admin_email,
                 hashed_password=hash_password(admin_password),
                 full_name="Администратор Сандринтайм",
-                phone="+375 (29) 651-19-83",
+                phone="+375 29 989 1024",
             )
             db.add(admin)
             db.commit()

@@ -63,7 +63,7 @@ def send_bulk_wholesale_emails(
             f"Здравствуйте, {greeting_name_raw}!\n\n"
             f"{message_text}\n\n"
             f"---\n"
-            f"С уважением, ООО «Сандринтайм» (+375 29 651-19-83)"
+            f"С уважением, ООО «Сандринтайм» (+375 29 989 1024)"
         )
 
         email_service.send_email(

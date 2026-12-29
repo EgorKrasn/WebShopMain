@@ -4,13 +4,13 @@ from sqlalchemy.orm import Session
 import models
 import security
 from database import get_db
-from rate_limit import limiter
+#from rate_limit import limiter
 
 router = APIRouter(prefix="/api", tags=["public"])
 
 
 @router.get("/products")
-@limiter.limit("60/minute")
+#@limiter.limit("60/minute")
 def get_products(
     request: Request,
     current_user: models.User | None = Depends(security.get_current_user_optional),

@@ -11,7 +11,7 @@ import schemas
 import security
 import telegram_service
 from database import get_db
-from rate_limit import limiter
+#from rate_limit import limiter
 from services.auth_service import (
     build_auth_response,
     hash_password,
@@ -22,7 +22,7 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 
 @router.post("/login")
-@limiter.limit("5/minute")
+#@limiter.limit("5/minute")
 def login_user(request: Request, payload: schemas.LoginRequest, db: Session = Depends(get_db)):
     user = db.query(models.User).filter(models.User.email == payload.email).first()
     if not user or not verify_password(payload.password, user.hashed_password):
@@ -31,7 +31,7 @@ def login_user(request: Request, payload: schemas.LoginRequest, db: Session = De
 
 
 @router.post("/register")
-@limiter.limit("3/hour")
+#@limiter.limit("3/hour")
 def register_user(
     request: Request,
     payload: schemas.RegisterRequest,
@@ -82,7 +82,7 @@ def register_user(
 
 
 @router.patch("/role")
-@limiter.limit("10/minute")
+#@limiter.limit("10/minute")
 def switch_user_role(
     request: Request,
     payload: schemas.SwitchRoleRequest,
@@ -132,7 +132,7 @@ def get_current_user_profile(current_user: models.User = Depends(security.get_cu
 
 
 @router.post("/forgot-password")
-@limiter.limit("3/15minute")
+#@limiter.limit("3/15minute")
 def forgot_password(
     request: Request,
     payload: schemas.ForgotPasswordRequest,
@@ -174,7 +174,7 @@ def forgot_password(
 
 
 @router.post("/reset-password")
-@limiter.limit("5/15minute")
+#@limiter.limit("5/15minute")
 def reset_password(
     request: Request,
     payload: schemas.ResetPasswordRequest,

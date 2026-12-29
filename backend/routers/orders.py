@@ -6,13 +6,13 @@ import schemas
 import security
 import telegram_service
 from database import get_db
-from rate_limit import limiter
+#from rate_limit import limiter
 
 router = APIRouter(prefix="/api/orders", tags=["orders"])
 
 
 @router.post("")
-@limiter.limit("5/minute")
+#@limiter.limit("5/minute")
 def create_order(
     request: Request,
     payload: schemas.OrderCreateRequest,

@@ -132,7 +132,12 @@ const linkCopied = ref(false)
 const shareProduct = async () => {
   if (!props.product) return
 
-  const shareUrl = window.location.href
+  // Каноническая ссылка на товар независимо от страницы открытия модалки
+  // Canonical product URL regardless of the page where modal was opened
+  const encodedSku = encodeURIComponent(String(props.product.sku || '').trim())
+  const shareUrl = encodedSku
+    ? `${window.location.origin}/product/${encodedSku}`
+    : window.location.href
   const activePrice = isWholesale.value
     ? props.product.wholesalePrice
     : props.product.retailPrice

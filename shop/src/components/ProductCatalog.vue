@@ -171,7 +171,7 @@ const emailPriceListToUser = async () => {
 				<div class="catalog-header-top">
 					<div>
 						<h1 class="catalog-title">
-							{{ selectedSubcategory || selectedCategory || 'Каталог часов' }}
+						{{ selectedSubcategory || selectedCategory || 'Часы оптом и в розницу в Беларуси — каталог' }}
 						</h1>
 						<p class="catalog-subtitle">
 							Найдено моделей: {{ filteredProducts.length }} • Оптово-розничные
@@ -296,6 +296,20 @@ const emailPriceListToUser = async () => {
 				:total-items="filteredProducts.length"
 				@go-to-page="goToPage"
 			/>
+			<!-- SEO-текст под каталогом / Catalog SEO text block -->
+			<div v-if="!hasActiveFilters" class="catalog-seo-text">
+				<h2>Часы оптом в Беларуси — наручные, настенные, настольные и будильники</h2>
+				<p>
+					В каталоге «СандринТайм» представлены наручные, настенные, настольные часы и будильники
+					с оптовыми и розничными ценами в BYN. Для юридических лиц и индивидуальных предпринимателей
+					по УНП доступны специальные оптовые цены в личном кабинете.
+				</p>
+				<p>
+					Оптовые партии комплектуются под заказ, доступна выгрузка актуального прайс-листа в Excel (.xlsx)
+					и отправка на email. Доставка осуществляется по всей Республике Беларусь через Европочту
+					и транспортные компании, условия отгрузки согласовываются с менеджером.
+				</p>
+			</div>
 		</div>
 
 		<!-- Плавающая кнопка «Наверх» -->
@@ -689,5 +703,31 @@ const emailPriceListToUser = async () => {
 	.sandrin-scroll-top-btn .scroll-top-text {
 		display: none;
 	}
+}
+.catalog-seo-text {
+	margin-top: 32px;
+	padding: 22px 24px;
+	background-color: rgba(255, 255, 255, 0.88);
+	border: 1px solid #ffffff;
+	border-radius: 16px;
+	box-shadow: 0 6px 20px rgba(15, 23, 42, 0.06);
+}
+
+.catalog-seo-text h2 {
+	font-size: 20px;
+	font-weight: 800;
+	color: #0f172a;
+	margin-bottom: 10px;
+}
+
+.catalog-seo-text p {
+	font-size: 14px;
+	line-height: 1.65;
+	color: #334155;
+	margin-bottom: 8px;
+}
+
+.catalog-seo-text p:last-child {
+	margin-bottom: 0;
 }
 </style>
