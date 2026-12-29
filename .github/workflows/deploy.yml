@@ -40,22 +40,21 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          set -e
           git config --global user.name "github-actions[bot]"
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
+          # Создаём отдельную папку для ветки deploy и инициализируем в ней репозиторий
+          # Create a clean directory for the deploy branch and init a fresh repo
           rm -rf _deploy
-          git clone --branch deploy --single-branch \
-            "https://x-access-token:${GITHUB_TOKEN}@github.com/${{ github.repository }}.git" _deploy || {
-              mkdir -p _deploy
-              cd _deploy
-              git init
-              git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${{ github.repository }}.git"
-              git checkout -b deploy
-            }
-
+          mkdir -p _deploy
           cd _deploy
-          # Очищаем ветку deploy, оставляя .git / Clean deploy branch except .git
-          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          git init
+          git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${{ github.repository }}.git"
+
+          # Создаём «сиротскую» ветку deploy (не зависит от существования удалённой ветки)
+          # Create an orphan deploy branch (does not require the remote branch to exist)
+          git checkout --orphan deploy
 
           # 1. Фронтенд: содержимое dist/ -> public_html/
           mkdir -p public_html
@@ -80,4 +79,7 @@ jobs:
 
           git add -A
           git commit -m "Deploy build $(date -u +%Y-%m-%dT%H:%M:%SZ)" || echo "No changes to commit"
-          git push origin deploy
+
+          # Принудительно пушим ветку deploy (перезаписывает историю ветки)
+          # Force-push the deploy branch
+          git push --force origin deploy
