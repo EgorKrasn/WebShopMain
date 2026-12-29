@@ -1,0 +1,23 @@
+---
+deployment:
+  tasks:
+    - export DEPLOYPATH=/home/sandrint/public_html/
+    - export BACKENDPATH=/home/sandrint/backend/
+
+    # Удаляем старые хэшированные ассеты, чтобы не копились
+    # Clean old hashed assets to prevent accumulation
+    - /bin/rm -rf $DEPLOYPATH/assets
+
+    # Копируем сборку фронтенда. .htaccess, robots.txt, sitemap.xml, uploads не затираются,
+    # так как их нет в ветке deploy (кроме favicon.png, если он есть в dist/)
+    # Copy frontend build without touching .htaccess, robots.txt, sitemap.xml, uploads
+    - /bin/cp -Rf public_html/. $DEPLOYPATH
+
+    # Копируем код бэкенда (.env, *.db, uploads/ остаются на месте, т.к. исключены при сборке ветки)
+    # Copy backend code; .env, *.db, uploads/ stay untouched
+    - /bin/cp -Rf backend/. $BACKENDPATH
+
+    # Перезапуск Passenger
+    # Trigger Passenger restart
+    - /bin/mkdir -p $BACKENDPATH/tmp
+    - /bin/touch $BACKENDPATH/tmp/restart.txt
