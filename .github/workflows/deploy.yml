@@ -44,23 +44,28 @@ jobs:
           git config --global user.name "github-actions[bot]"
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          # Создаём отдельную папку для ветки deploy и инициализируем в ней репозиторий
-          # Create a clean directory for the deploy branch and init a fresh repo
           rm -rf _deploy
           mkdir -p _deploy
           cd _deploy
-          git init
-          git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${{ github.repository }}.git"
 
-          # Создаём «сиротскую» ветку deploy (не зависит от существования удалённой ветки)
-          # Create an orphan deploy branch (does not require the remote branch to exist)
-          git checkout --orphan deploy
+          # Пытаемся склонировать существующую ветку deploy (чтобы сохранить линейную историю)
+          if git clone --depth=1 --branch deploy \
+            "https://x-access-token:${GITHUB_TOKEN}@github.com/${{ github.repository }}.git" . 2>/dev/null; then
+            echo "Cloned existing deploy branch"
+            find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          else
+            echo "Deploy branch not found, creating orphan branch"
+            rm -rf ./* ./.[!.]* 2>/dev/null || true
+            git init
+            git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${{ github.repository }}.git"
+            git checkout --orphan deploy
+          fi
 
-          # 1. Фронтенд: содержимое dist/ -> public_html/
+          # 1. Фронтенд
           mkdir -p public_html
           cp -R ../shop/dist/. public_html/
 
-          # 2. Бэкенд: копируем код, исключая секреты, БД, uploads и venv
+          # 2. Бэкенд (без секретов, БД, uploads, venv)
           mkdir -p backend
           rsync -a \
             --exclude='.env' \
@@ -74,12 +79,11 @@ jobs:
             --exclude='*.log' \
             ../backend/ backend/
 
-          # 3. Конфиг деплоя cPanel
+          # 3. Конфиг cPanel
           cp ../.deploy/cpanel.yml .cpanel.yml
 
           git add -A
           git commit -m "Deploy build $(date -u +%Y-%m-%dT%H:%M:%SZ)" || echo "No changes to commit"
 
-          # Принудительно пушим ветку deploy (перезаписывает историю ветки)
-          # Force-push the deploy branch
-          git push --force origin deploy
+          # Обычный push (без --force), чтобы история оставалась линейной
+          git push origin deploy
